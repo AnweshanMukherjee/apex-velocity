@@ -1,0 +1,668 @@
+html,
+/* Style rule for body */
+body {
+  /* Sets the margin */
+  margin: 0;
+  /* Sets the height */
+  height: 100%;
+  /* Sets the overflow */
+  overflow: hidden;
+  /* Sets the background */
+  background: #14213d;
+  /* Sets the color */
+  color: #fff;
+  /* Sets the font */
+  font:
+    16px system-ui,
+    sans-serif;
+  /* Sets the touch action */
+  touch-action: none;
+  /* Sets the user select */
+  user-select: none;
+}
+/* Style rule for canvas */
+canvas {
+  /* Sets the display */
+  display: block;
+}
+/* Style rule for #hud */
+#hud {
+  /* Sets the position */
+  position: fixed;
+  /* Sets the left */
+  left: 0;
+  /* Sets the right */
+  right: 0;
+  /* Sets the top */
+  top: 0;
+  /* Sets the padding */
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
+  /* Sets the display */
+  display: flex;
+  /* Sets the justify content */
+  justify-content: space-between;
+  /* Sets the font weight */
+  font-weight: 700;
+  /* Sets the font size */
+  font-size: 18px;
+  /* Sets the text shadow */
+  text-shadow: 0 2px 4px #000;
+  /* Sets the pointer events */
+  pointer-events: none;
+}
+/* Style rule for #menu */
+#menu {
+  /* Sets the position */
+  position: fixed;
+  /* Sets the inset */
+  inset: 0;
+  /* Sets the display */
+  display: flex;
+  /* Sets the flex direction */
+  flex-direction: column;
+  /* Sets the align items */
+  align-items: center;
+  /* Sets the justify content */
+  justify-content: center;
+  /* Sets the background */
+  background: #14213dd9;
+  /* Sets the text align */
+  text-align: center;
+  /* Sets the padding */
+  padding: 16px;
+}
+/* Style rule for h1 */
+h1 {
+  /* Sets the font size */
+  font-size: clamp(34px, 9vw, 70px);
+  /* Sets the margin */
+  margin: 0;
+  /* Sets the color */
+  color: #ffc300;
+  /* Sets the font style */
+  font-style: italic;
+  /* Sets the text shadow */
+  text-shadow: 4px 4px 0 #c1121f;
+}
+#terrains,
+#cities,
+/* Style rule for #routes */
+#routes {
+  /* Sets the display */
+  display: flex;
+  /* Sets the flex wrap */
+  flex-wrap: wrap;
+  /* Sets the gap */
+  gap: 8px;
+  /* Sets the justify content */
+  justify-content: center;
+  /* Sets the max width */
+  max-width: 460px;
+  /* Sets the margin */
+  margin: 16px;
+}
+/* Style rule for button */
+button {
+  /* Sets the font */
+  font:
+    700 16px system-ui,
+    sans-serif;
+  /* Sets the border */
+  border: 2px solid #ffc300;
+  /* Sets the background */
+  background: transparent;
+  /* Sets the color */
+  color: #fff;
+  /* Sets the border radius */
+  border-radius: 6px;
+  /* Sets the padding */
+  padding: 10px 16px;
+}
+button.on,
+/* Style rule for #go */
+#go {
+  /* Sets the background */
+  background: #ffc300;
+  /* Sets the color */
+  color: #14213d;
+}
+/* Style rule for #pad */
+#pad {
+  /* Sets the position */
+  position: fixed;
+  /* Sets the left */
+  left: 0;
+  /* Sets the right */
+  right: 0;
+  /* Sets the bottom */
+  bottom: 0;
+  /* Sets the padding */
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  /* Sets the display */
+  display: none;
+  /* Sets the justify content */
+  justify-content: space-between;
+}
+#cities,
+/* Style rule for #routes */
+#routes {
+  /* Sets the display */
+  display: none !important;
+}
+/* Style rule for #pad button */
+#pad button {
+  /* Sets the width */
+  width: 58px;
+  /* Sets the height */
+  height: 54px;
+  /* Sets the padding */
+  padding: 0;
+  /* Sets the font size */
+  font-size: 13px;
+  /* Sets the background */
+  background: #0007;
+  /* Sets the margin right */
+  margin-right: 6px;
+}
+/* Style rule for @media (pointer: coarse) */
+@media (pointer: coarse) {
+  /* Style rule for #pad */
+  #pad {
+    /* Sets the display */
+    display: flex;
+  }
+}
+/* Style rule for [hidden] */
+[hidden] {
+  /* Sets the display */
+  display: none !important;
+}
+/* Style rule for #menu */
+#menu {
+  /* Sets the overflow */
+  overflow: auto;
+  /* Sets the justify content */
+  justify-content: safe center;
+  /* Sets the background */
+  background: radial-gradient(#1b2440cc, #05070df2);
+}
+/* Style rule for #menu.side */
+#menu.side {
+  /* Sets the justify content */
+  justify-content: flex-end;
+  /* Sets the background */
+  background: linear-gradient(transparent 35%, #05070df2 60%);
+}
+/* Style rule for .panel */
+.panel {
+  /* Sets the display */
+  display: flex;
+  /* Sets the flex direction */
+  flex-direction: column;
+  /* Sets the align items */
+  align-items: center;
+  /* Sets the gap */
+  gap: 10px;
+  /* Sets the max width */
+  max-width: 520px;
+}
+/* Style rule for h1 */
+h1 {
+  /* Sets the font style */
+  font-style: normal;
+  /* Sets the font weight */
+  font-weight: 200;
+  /* Sets the letter spacing */
+  letter-spacing: 0.2em;
+  /* Sets the color */
+  color: #e9d8a6;
+  /* Sets the text shadow */
+  text-shadow: none;
+}
+/* Style rule for h3 */
+h3 {
+  /* Sets the margin */
+  margin: 4px;
+}
+button,
+/* Style rule for select */
+select {
+  /* Sets the margin */
+  margin: 2px;
+  /* Sets the font */
+  font:
+    700 15px system-ui,
+    sans-serif;
+}
+/* Sets the button */
+button:focus-visible,
+/* Style rule for select:focus */
+select:focus {
+  /* Sets the outline */
+  outline: 3px solid #fff;
+}
+/* Style rule for button:disabled */
+button:disabled {
+  /* Sets the opacity */
+  opacity: 0.45;
+}
+/* Style rule for select */
+select {
+  /* Sets the padding */
+  padding: 8px;
+}
+/* Style rule for a */
+a {
+  /* Sets the color */
+  color: #e9d8a6;
+}
+#quit,
+/* Style rule for #dash */
+#dash {
+  /* Sets the display */
+  display: none;
+  /* Sets the position */
+  position: fixed;
+}
+/* Style rule for .race #quit */
+.race #quit {
+  /* Sets the display */
+  display: block;
+  /* Sets the top */
+  top: calc(8px + env(safe-area-inset-top, 0px));
+  /* Sets the left */
+  left: 8px;
+  /* Sets the background */
+  background: #0009;
+}
+/* Style rule for .race #dash */
+.race #dash {
+  /* Sets the display */
+  display: flex;
+  /* Sets the left */
+  left: 50%;
+  /* Sets the transform */
+  transform: translateX(-50%);
+  /* Sets the bottom */
+  bottom: env(safe-area-inset-bottom, 0px);
+  /* Sets the align items */
+  align-items: center;
+  /* Sets the gap */
+  gap: 10px;
+  /* Sets the padding */
+  padding: 8px 16px;
+  /* Sets the background */
+  background: linear-gradient(#2b2f38, #0b0d12);
+  /* Sets the border */
+  border: 2px solid #777;
+  /* Sets the border radius */
+  border-radius: 60px 60px 14px 14px;
+  /* Sets the white space */
+  white-space: nowrap;
+  /* Sets the text align */
+  text-align: center;
+}
+/* Style rule for #dash div */
+#dash div {
+  /* Sets the font */
+  font: 700 16px monospace;
+  /* Sets the color */
+  color: #7dfcc6;
+}
+/* Style rule for #dash small */
+#dash small {
+  /* Sets the display */
+  display: block;
+  /* Sets the color */
+  color: #aaa;
+  /* Sets the font */
+  font: 10px system-ui;
+}
+/* Style rule for #dial */
+#dial {
+  /* Sets the width */
+  width: 110px;
+  /* Sets the cursor */
+  cursor: pointer;
+}
+/* Style rule for .warn */
+.warn {
+  /* Sets the color */
+  color: #ff4d4d !important;
+}
+/* Style rule for #bar */
+#bar {
+  /* Sets the position */
+  position: absolute;
+  /* Sets the left */
+  left: 30px;
+  /* Sets the right */
+  right: 30px;
+  /* Sets the top */
+  top: 0;
+  /* Sets the height */
+  height: 4px;
+  /* Sets the background */
+  background: #333;
+}
+/* Style rule for #prog */
+#prog {
+  /* Sets the height */
+  height: 100%;
+  /* Sets the background */
+  background: #e9d8a6;
+}
+/* Style rule for @media (pointer: coarse) */
+@media (pointer: coarse) {
+  /* Style rule for #pad */
+  #pad {
+    /* Sets the display */
+    display: none;
+  }
+  /* Style rule for .race #pad */
+  .race #pad {
+    /* Sets the display */
+    display: flex;
+    /* Sets the bottom */
+    bottom: 135px;
+  }
+}
+/* Style rule for @media (max-width: 420px) */
+@media (max-width: 420px) {
+  /* Style rule for .race #dash */
+  .race #dash {
+    /* Sets the gap */
+    gap: 6px;
+    /* Sets the padding */
+    padding: 6px;
+  }
+  /* Style rule for #dial */
+  #dial {
+    /* Sets the width */
+    width: 86px;
+  }
+}
+/* Style rule for #menu.side */
+#menu.side {
+  /* Sets the align items */
+  align-items: flex-start;
+  /* Sets the justify content */
+  justify-content: safe center;
+  /* Sets the background */
+  background: linear-gradient(90deg, #05070df2 42%, transparent 60%);
+}
+.side > h1,
+.side > #pts,
+/* Style rule for .side > #status */
+.side > #status {
+  /* Sets the display */
+  display: none;
+}
+/* Style rule for .side #garage */
+.side #garage {
+  /* Sets the width */
+  width: 44%;
+  /* Sets the align items */
+  align-items: flex-start;
+  /* Sets the padding left */
+  padding-left: 2vw;
+}
+/* racing theme */
+body,
+button,
+/* Style rule for select */
+select {
+  /* Sets the font family */
+  font-family: Rajdhani, system-ui, sans-serif;
+}
+/* Style rule for #menu */
+#menu {
+  /* Sets the background */
+  background:
+    repeating-linear-gradient(45deg, #ffffff06 0 3px, transparent 3px 6px),
+    linear-gradient(115deg, #050608f5 45%, #14070af0 70%, #3a060cd9);
+}
+/* Style rule for #menu:not(.side)::before */
+#menu:not(.side)::before {
+  /* Sets the content */
+  content: '';
+  /* Sets the position */
+  position: fixed;
+  /* Sets the inset */
+  inset: 0;
+  /* Sets the pointer events */
+  pointer-events: none;
+  /* Sets the background */
+  background: repeating-linear-gradient(180deg, transparent 0 46px, #ff1e3c22 46px 47px);
+  /* Sets the  webkit mask */
+  -webkit-mask: linear-gradient(90deg, transparent 45%, #000);
+  /* Sets the mask */
+  mask: linear-gradient(90deg, transparent 45%, #000);
+  /* Sets the animation */
+  animation: rush 1.2s linear infinite;
+  /* Sets the transform */
+  transform: skewY(-8deg);
+}
+/* Style rule for @keyframes rush */
+@keyframes rush {
+  /* Style rule for to */
+  to {
+    /* Sets the background position */
+    background-position: 0 94px;
+  }
+}
+/* Style rule for @media (prefers-reduced-motion: reduce) */
+@media (prefers-reduced-motion: reduce) {
+  /* Style rule for #menu::before */
+  #menu::before {
+    /* Sets the animation */
+    animation: none;
+  }
+}
+/* Style rule for .tag */
+.tag {
+  /* Sets the margin */
+  margin: 0;
+  /* Sets the letter spacing */
+  letter-spacing: 0.6em;
+  /* Sets the font size */
+  font-size: 12px;
+  /* Sets the color */
+  color: #ff1e3c;
+}
+/* Style rule for h1 */
+h1 {
+  /* Sets the font */
+  font:
+    900 italic clamp(30px, 7vw, 68px)/1 Orbitron,
+    sans-serif;
+  /* Sets the letter spacing */
+  letter-spacing: 0.04em;
+  /* Sets the color */
+  color: #fff;
+  /* Sets the margin */
+  margin: 4px 0;
+}
+/* Style rule for h1 b */
+h1 b {
+  /* Sets the color */
+  color: #ff1e3c;
+}
+/* Style rule for h3 */
+h3 {
+  /* Sets the text transform */
+  text-transform: uppercase;
+  /* Sets the letter spacing */
+  letter-spacing: 0.25em;
+  /* Sets the font size */
+  font-size: 13px;
+  /* Sets the color */
+  color: #aab;
+}
+button,
+select,
+/* Style rule for #go */
+#go {
+  /* Sets the position */
+  position: relative;
+  /* Sets the border */
+  border: 1px solid #ffffff2e;
+  /* Sets the border left */
+  border-left: 4px solid #ff1e3c;
+  /* Sets the border radius */
+  border-radius: 2px;
+  /* Sets the background */
+  background: linear-gradient(90deg, #1b1e27, #101218);
+  /* Sets the color */
+  color: #fff;
+  /* Sets the text transform */
+  text-transform: uppercase;
+  /* Sets the letter spacing */
+  letter-spacing: 0.14em;
+  /* Sets the font weight */
+  font-weight: 700;
+  /* Sets the padding */
+  padding: 11px 18px;
+  /* Sets the clip path */
+  clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+  /* Sets the transition */
+  transition:
+    background 0.2s,
+    transform 0.2s;
+}
+/* Sets the button */
+button:hover,
+/* Style rule for button:focus-visible */
+button:focus-visible {
+  /* Sets the background */
+  background: linear-gradient(90deg, #c4102b, #4a0712);
+  /* Sets the transform */
+  transform: translateX(5px);
+  /* Sets the outline */
+  outline: none;
+  /* Sets the border color */
+  border-color: #fff;
+}
+button.on,
+/* Style rule for #go */
+#go {
+  /* Sets the background */
+  background: linear-gradient(90deg, #ff1e3c, #a30d22);
+  /* Sets the color */
+  color: #fff;
+}
+/* Style rule for #home > div */
+#home > div {
+  /* Sets the display */
+  display: contents;
+}
+/* Style rule for #home button */
+#home button {
+  /* Sets the width */
+  width: min(340px, 80vw);
+  /* Sets the text align */
+  text-align: left;
+  /* Sets the font size */
+  font-size: 18px;
+}
+/* Style rule for #go */
+#go {
+  /* Sets the font size */
+  font-size: 20px;
+  /* Sets the padding */
+  padding: 14px 44px;
+}
+/* Style rule for select option */
+select option {
+  /* Sets the background */
+  background: #101218;
+  /* Sets the color */
+  color: #fff;
+}
+/* Style rule for #rules ul */
+#rules ul {
+  /* Sets the text align */
+  text-align: left;
+  /* Sets the line height */
+  line-height: 1.45;
+  /* Sets the margin */
+  margin: 0;
+  /* Sets the padding left */
+  padding-left: 20px;
+}
+/* Style rule for #tb */
+#tb {
+  /* Sets the border collapse */
+  border-collapse: collapse;
+  /* Sets the min width */
+  min-width: min(340px, 85vw);
+}
+#tb td,
+/* Style rule for #tb th */
+#tb th {
+  /* Sets the padding */
+  padding: 4px 10px;
+  /* Sets the border bottom */
+  border-bottom: 1px solid #ffffff22;
+}
+/* Style rule for #tb .me */
+#tb .me {
+  /* Sets the color */
+  color: #ff1e3c;
+  /* Sets the font weight */
+  font-weight: 700;
+}
+/* Style rule for #cd */
+#cd {
+  /* Sets the position */
+  position: fixed;
+  /* Sets the inset */
+  inset: 0;
+  /* Sets the display */
+  display: flex;
+  /* Sets the align items */
+  align-items: center;
+  /* Sets the justify content */
+  justify-content: center;
+  /* Sets the pointer events */
+  pointer-events: none;
+  /* Sets the font */
+  font:
+    900 italic clamp(60px, 18vw, 180px) Orbitron,
+    sans-serif;
+  /* Sets the text shadow */
+  text-shadow: 5px 5px 0 #ff1e3c;
+}
+/* Style rule for @media (max-width: 520px) */
+@media (max-width: 520px) {
+  /* Style rule for .race #dash */
+  .race #dash {
+    /* Sets the gap */
+    gap: 5px;
+    /* Sets the padding */
+    padding: 6px 8px;
+  }
+  /* Style rule for #dash div */
+  #dash div {
+    /* Sets the font size */
+    font-size: 12px;
+  }
+  /* Style rule for #dial */
+  #dial {
+    /* Sets the width */
+    width: 74px;
+  }
+}
+/* Full-page "Tap to Start" screen */
+button#start, button#start:hover, button#start:focus-visible {
+  /* Cover the whole window, above the menu and touch buttons */
+  position: fixed; inset: 0; z-index: 50; width: 100%; height: 100%;
+  /* Centre the title and the instruction */
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px;
+  /* Plain dark backdrop without the usual button shape or movement */
+  margin: 0; border: 0; clip-path: none; transform: none; background: radial-gradient(#2a0a10, #050608);
+}
+/* Gently pulse the instruction */
+#start span { font-size: 22px; animation: pulse 1.4s ease-in-out infinite alternate; }
+/* Fade between faint and solid */
+@keyframes pulse { from { opacity: 0.3; } }

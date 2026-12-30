@@ -1,0 +1,41 @@
+/* Menus never scroll; mobile.js scales them to fit */
+html, body { overflow: hidden; overscroll-behavior: none; }
+#menu { overflow: hidden; }
+/* Rotate message, only for upright touch screens */
+#rotate { display: flex; position: fixed; inset: 0; z-index: 60; align-items: center; justify-content: center; padding: 24px; text-align: center; font-size: 24px; background: #050608; }
+#rotate[hidden] { display: none; }
+#steer { text-align: center; }
+/* Short screens: smaller headings and wider, flatter panels */
+@media (max-height: 560px) {
+  h1 { font-size: 28px; }
+  .tag, #race h3 { display: none; }
+  #menu p { margin: 2px; }
+  #race, #home { flex-direction: row; flex-wrap: wrap; justify-content: center; max-width: 94vw; }
+  #home > button { width: 40vw; }
+  #home > div { display: contents; }
+  #home > div button { width: 40vw; }
+}
+/* Touch screens: controls in the bottom corners, compact dashboard at the top */
+@media (pointer: coarse) {
+  .race #pad { bottom: 0; padding: 0; pointer-events: none; }
+  #pad div { position: fixed; display: flex; gap: 3vw; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  /* Punch and kick under the left thumb */
+  #pad div:nth-child(2) { left: calc(14px + env(safe-area-inset-left, 0px)); }
+  /* Brake and gas under the right thumb */
+  #pad div:nth-child(3) { right: calc(14px + env(safe-area-inset-right, 0px)); }
+  /* Arrow buttons, only needed when tilt is unavailable */
+  #pad div:nth-child(1) { left: calc(14px + env(safe-area-inset-left, 0px)); bottom: calc(28vmin + 24px); }
+  .tilt #pad div:nth-child(1) { display: none; }
+  #pad button, #pad button:hover, #pad button:focus-visible { pointer-events: auto; touch-action: none; -webkit-touch-callout: none; width: clamp(84px, 25vmin, 140px); height: clamp(84px, 25vmin, 140px); margin: 0; padding: 0; border: 2px solid #fff9; border-radius: 50%; clip-path: none; transform: none; background: #0006; font-size: 15px; letter-spacing: 0.05em; }
+  #pad button:active { background: #ff1e3c99; }
+  .race #dash { top: calc(4px + env(safe-area-inset-top, 0px)); bottom: auto; gap: 8px; padding: 4px 12px; border-width: 1px; border-radius: 12px; background: #0b0d12b3; }
+  #dash #dial { width: 58px; }
+  #dash div { font-size: 12px; }
+  #dash small { font-size: 8px; }
+  .race #quit { padding: 6px 10px; font-size: 12px; }
+}
+/* Arrow steering: arrows in the bottom corner, punch and kick above them */
+@media (pointer: coarse) {
+  body:not(.tilt) #pad div:nth-child(1) { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  body:not(.tilt) #pad div:nth-child(2) { bottom: calc(28vmin + 24px); }
+}
