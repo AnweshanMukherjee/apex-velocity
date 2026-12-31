@@ -120,8 +120,8 @@ function dress() {
     R = RIDERS[save.r],
     // Set B to BIKES[saved progress.b]
     B = BIKES[save.b];
-  // Set player's bike to bike(B.color, R)
-  me = bike(B.color, R);
+  // Set player's bike to bike(B.color, { ...R, kind: save.b })
+  me = bike(B.color, { ...R, kind: save.b });
   // Add an item
   me.add(arm, leg, club);
   // Set punching arm.material to M(R.jacket)
@@ -129,7 +129,6 @@ function dress() {
   // Set kicking leg.material to M(R.jeans)
   leg.material = M(R.jeans);
   // Check whether saved progress.b is above 0
-  if (save.b > 0) Q(me, SPH, B.color, 0.5 + save.b * 0.06, 0.5, 0.7, 0, 0.85, -0.55);
   // Remove the item
   scene.remove(old);
   // Add an item

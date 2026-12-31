@@ -666,3 +666,8 @@ button#start, button#start:hover, button#start:focus-visible {
 #start span { font-size: 22px; animation: pulse 1.4s ease-in-out infinite alternate; }
 /* Fade between faint and solid */
 @keyframes pulse { from { opacity: 0.3; } }
+/* Speed blur: clear in the middle, streaked at the edges */
+#blur { position: fixed; inset: 0; pointer-events: none; background: repeating-conic-gradient(from 0deg at 50% 45%, transparent 0 3deg, #ffffff14 3.2deg 3.5deg); -webkit-mask: radial-gradient(ellipse at 50% 55%, transparent 35%, #000 80%); mask: radial-gradient(ellipse at 50% 55%, transparent 35%, #000 80%); opacity: 0; }
+/* Install prompt */
+#install { position: fixed; z-index: 55; left: 50%; bottom: 8px; transform: translateX(-50%); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; width: max-content; max-width: 94vw; padding: 8px 12px; background: #101218f2; border: 1px solid #ff1e3c; }
+.race #install { display: none; }
