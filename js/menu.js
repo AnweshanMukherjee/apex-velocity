@@ -194,6 +194,7 @@ function shelf() {
   const E = ENGINES[save.e];
   // Set $('specs').textContent to the value below
   $('specs').textContent =
+    RIDERS[save.r].name + ' takes ' + Math.round(RIDERS[save.r].damage * 100) + '% damage. ' +
     // Value or argument: BIKES[saved progress.b].info +
     BIKES[save.b].info +
     // Text value: '. Top speed ' +

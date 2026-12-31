@@ -182,15 +182,15 @@ function showRules() {
   // Set $('rl').innerHTML to [
   $('rl').innerHTML = [
     // Text value: `<b>${game mode equals 'chrono' ? 'Chrono Sprint' : 'Podium.
-    `<b>${mode == 'chrono' ? 'Chrono Sprint' : 'Podium Rush'}</b> against ${n} riders, ${night ? 'at night' : 'in daylight'}.`,
+    `<b>${mode == 'chrono' ? 'Chrono Sprint' : 'Podium Rush'}</b> against ${n} riders, ${night ? 'at night' : 'in daylight'}, ${difficulty().name} level.`,
     // Text value: `Cover ${km} km within ${clock(race length / 26)}${game mode
     `Cover ${km} km within ${clock(timeLimit())}${mode == 'podium' ? ' and finish in the top 3' : ''}.`,
     // Text value: `Health starts at 100%. Each rival hit costs ${Math.round(11
-    `Health starts at 100%. Each rival hit costs ${Math.round(11 * BIKES[save.b].drift)}%. At zero you stop, lose 4 seconds and recover.`,
+    `Health starts at 100%. Each rival hit costs ${Math.round(11 * BIKES[save.b].drift * RIDERS[save.r].damage)}%. At zero you stop, lose 4 seconds and recover.`,
     // Text value: 'Ride through the yellow stick for a bat swings left: 5 swin
     'Ride through the yellow stick for a bat: 5 swings, one hit knocks a rival down. Without it, punch (Z / X button) or kick (X / Y button).',
-    // Text value: 'Dodge barricades and boulders: a hit costs 8% health. A green potion restores 5%.',
-    'Dodge barricades and boulders: a hit costs 8% health. A green potion restores 5%.',
+    // Text value: `Dodge barricades and boulders: a hit costs ${Math.round(8 * RIDERS[save.r].damage)}% health. A green potion restores 5%.`,
+    `Dodge barricades and boulders: a hit costs ${Math.round(8 * RIDERS[save.r].damage)}% health. A green potion restores 5%.`,
     'Police chase after 500 m. Keep above 43 km/h so they cannot bust you.',
     // Text value: 'Hitting traffic slows you sharply. Each knockdown earns 50 
     'Hitting traffic slows you sharply. Each knockdown earns 50 points.',

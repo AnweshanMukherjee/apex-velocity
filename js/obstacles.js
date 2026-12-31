@@ -151,7 +151,7 @@ function resetObstacles() {
     // Position within its own kind
     const order = Math.floor(i / 2);
     // Barricades and boulders are offset so they do not line up
-    barrier.s = (barrier.kind === 'boulder' ? 165 : 120) + order * mix[barrier.kind];
+    barrier.s = (barrier.kind === 'boulder' ? 165 : 120) + order * mix[barrier.kind] * difficulty().gap;
     // Random lane
     barrier.x = randomLane();
   });
@@ -162,7 +162,7 @@ function resetObstacles() {
   // Nothing has been passed yet
   lastS = 0;
   // Remember what this layout is for
-  layout = city;
+  layout = city + difficulty().name;
   // Fresh until a race runs
   used = false;
 }
@@ -192,7 +192,7 @@ function updateObstacles() {
       // Lose most of the speed
       v *= 0.35;
       // Lose 8 health
-      hp -= 8;
+      hp -= Math.round(8 * RIDERS[save.r].damage);
       // Shake the camera
       shake = 0.5;
       // Low thud
@@ -203,7 +203,7 @@ function updateObstacles() {
       // Ahead of the others of the same kind, keeping this map's spacing
       const ahead = barriers.filter((b) => b.kind === barrier.kind).map((b) => b.s);
       // A little randomness so the pattern is not obvious
-      barrier.s = Math.max(...ahead) + MIX[city][barrier.kind] * (0.8 + Math.random() * 0.4);
+      barrier.s = Math.max(...ahead) + MIX[city][barrier.kind] * difficulty().gap * (0.8 + Math.random() * 0.4);
       // New random lane
       barrier.x = randomLane();
     }
@@ -240,7 +240,7 @@ ren.render = (sceneToDraw, camera) => {
     updateObstacles();
   }
   // Start afresh whenever the track is back at the start line
-  else if (s === 0 && (used || layout !== city)) resetObstacles();
+  else if (s === 0 && (used || layout !== city + difficulty().name)) resetObstacles();
   // Put every obstacle and the potion at its place on the road
   for (const item of [...barriers, potion]) {
     // Potion floats, barriers stand on the road

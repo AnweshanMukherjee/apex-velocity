@@ -375,7 +375,7 @@ function fight(dt, g) {
         // Set r.hit to 1.5
         r.hit = 1.5;
         // Decrease health by Math.round(11 * BIKES[saved progress.b].drift)
-        hp -= Math.round(11 * BIKES[save.b].drift);
+        hp -= Math.round(11 * BIKES[save.b].drift * RIDERS[save.r].damage);
         // Set camera shake to 0.3
         shake = 0.3;
         // Play a sound effect
@@ -403,7 +403,7 @@ function fight(dt, g) {
   // Check whether distance travelled is above 500
   if (s > 500) {
     // Set police bike.v to Math.min(ENGINES[saved progress.e].top * 0.8, (police bike.v or...
-    police.v = Math.min(ENGINES[save.e].top * 0.88, (police.v || 20) + dt * 3);
+    police.v = Math.min(ENGINES[save.e].top * difficulty().police, (police.v || 20) + dt * 3);
     // Increase police bike.s by police bike.v * seconds since the last frame
     police.s += police.v * dt;
     // Increase police bike.x by (sideways position - police bike.x) * seconds since the last frame
@@ -726,8 +726,8 @@ function spawn() {
       lane: i % 2 ? 3 : -3,
       // Property v: 0
       v: 0,
-      // Property top: 31 + (12 * i) / riders()
-      top: 31 + (12 * i) / riders(),
+      // Property top: (31 + (12 * i) / riders()) * difficulty().rival
+      top: (31 + (12 * i) / riders()) * difficulty().rival,
       // Property hp: 3
       hp: 3,
       // Property down: 0

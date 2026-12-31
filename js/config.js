@@ -12,15 +12,16 @@ const VERSION = '1.0.0';
  * Rider outfits; `need` is the points required to unlock.
  */
 // List of rider outfits
+// `damage` scales every hit a rider takes: lower means tougher
 const RIDERS = [
   // Free starter outfit: blue jacket, red helmet
-  { name: 'Rookie', need: 0, jacket: 0x22304a, jeans: 0x2f4a6d, helmet: 0xc1121f },
+  { name: 'Rookie', damage: 1, need: 0, jacket: 0x22304a, jeans: 0x2f4a6d, helmet: 0xc1121f },
   // Unlocks at 1000 points: maroon jacket, black helmet
-  { name: 'Street Ace', need: 1000, jacket: 0x7f1d1d, jeans: 0x222222, helmet: 0x111111 },
+  { name: 'Street Ace', damage: 0.85, need: 1000, jacket: 0x7f1d1d, jeans: 0x222222, helmet: 0x111111 },
   // Unlocks at 3000 points: black jacket, cyan helmet
-  { name: 'Night Hawk', need: 3000, jacket: 0x111111, jeans: 0x1f2937, helmet: 0x22d3ee },
+  { name: 'Night Hawk', damage: 0.7, need: 3000, jacket: 0x111111, jeans: 0x1f2937, helmet: 0x22d3ee },
   // Unlocks at 6000 points: white jacket, gold helmet
-  { name: 'Legend', need: 6000, jacket: 0xf8fafc, jeans: 0x111111, helmet: 0xd4af37 },
+  { name: 'Legend', damage: 0.55, need: 6000, jacket: 0xf8fafc, jeans: 0x111111, helmet: 0xd4af37 },
 // End of the rider list
 ];
 /**
@@ -133,3 +134,11 @@ let mode = 'chrono',
 const riders = () => (mode == 'chrono' ? 5 : field - 1);
 // Distance chosen by the player, in kilometres
 let raceKm = 3;
+// Difficulty: rival and police speed multipliers; `gap` spaces out boulders and barricades
+const LEVELS = {
+  amateur: { name: 'Amateur', rival: 0.88, police: 0.78, gap: 1.6 },
+  pro: { name: 'Pro', rival: 1.1, police: 0.88, gap: 1 },
+  legendary: { name: 'Legendary', rival: 1.22, police: 0.96, gap: 0.6 },
+};
+/** Settings of the chosen level. */
+const difficulty = () => LEVELS[save.level] || LEVELS.pro;
