@@ -1,102 +1,89 @@
-/** @file Camera feel, roadside detail, times of day, fog, headlight, spray, slow finish, podium and arrest. */
-let sky = 'day', fogOn = false;
-const MOODS = { dawn: ['#3d4f7a', '#f2b8a0', 0xffc2a8], sunset: ['#2b2a5c', '#ff8a3d', 0xff9a4a] };
+/**
+ * @file Roadside furniture, finish and arrest moments, podium and camera motion.
+ */
 
-// Cracks, patches and skid marks painted onto the asphalt
-const pen = asphalt.image.getContext('2d');
-for (let i = 0; i < 3; i++) {
-  pen.fillStyle = '#26272b99';
-  pen.fillRect(20 + Math.random() * 180, Math.random() * 210, 18 + Math.random() * 30, 14 + Math.random() * 30);
-}
-pen.strokeStyle = '#141416';
-for (let i = 0; i < 9; i++) {
-  let px = Math.random() * 256, py = Math.random() * 256;
-  pen.beginPath();
-  pen.moveTo(px, py);
-  for (let j = 0; j < 7; j++) pen.lineTo((px += Math.random() * 18 - 9), (py += Math.random() * 14 - 4));
-  pen.stroke();
-}
-pen.fillStyle = '#0c0c0e77';
-for (const px of [82, 94]) pen.fillRect(px, 40, 5, 130);
-asphalt.needsUpdate = true;
+/* --------------------------------------------------------- roadside furniture */
 
-// Guard rails follow the road on both sides
-const rails = [-11, 11].map((off) => ribbon(0.22, off, 0xaeb4bb, 0.75));
-// Posts, street lights and signs that pass close by and are reused
+/** Galvanised crash barrier with a pressed W profile. */
+const railMap = tex(64, 16, (q, R) => {
+  const g = q.createLinearGradient(0, 0, 64, 0);
+  ['#6d737a', '#e2e6ea', '#7b8188', '#d5dade', '#60666d'].forEach((c, i) => g.addColorStop(i / 4, c));
+  R(g, 0, 0, 64, 16);
+});
+const railMat = new THREE.MeshStandardMaterial({ map: railMap, roughness: 0.4, metalness: 0.8 });
+const rails = [-11, 11].map((off) => ribbon(0.22, off, 0xaeb4bb, 0.75, railMat.clone(), 4));
+
+/** Furniture that repeats along both sides. */
 const roadside = [];
 function place(spacing, count, offset, make) {
+  const made = {};
   for (let i = 0; i < count; i++) {
-    const g = new THREE.Group();
-    make(g, i);
+    const kind = i % 4;
+    if (!made[kind]) {
+      const model = new THREE.Group();
+      make(model, i);
+      made[kind] = model;
+    }
+    const g = made[kind].clone();
     scene.add(g);
     roadside.push({ g, s: i * spacing + 20, loop: spacing * count, off: offset * (i % 2 ? 1 : -1) });
   }
 }
-place(6, 50, 11, (g) => P(g, BOX, 0x8b9096, 0.12, 0.8, 0.12, 0, 0.4, 0));
-place(40, 8, 10, (g, i) => {
+
+/** Barrier posts with red and white reflectors. */
+place(6, 50, 11.07, (g, i) => {
+  mesh(g, BOX, MAT.galvanised, 0, 0.44, 0, 0.09, 0.9, 0.13);
+  mesh(g, BOX, i % 2 ? MAT.taillight : glow(0xffffff, 0.35), i % 2 ? -0.16 : 0.16, 0.9, 0.07, 0.05, 0.09, 0.02);
+  g.userData.reach = 110;
+  g.traverse((o) => (o.castShadow = false));
+});
+
+/** Street lamps: tapered pole, curved arm, lamp head, light cone and pool. */
+const lampGlass = glow(0xffe6b0, 1.8);
+place(40, 8, 11.9, (g, i) => {
   const k = i % 2 ? -1 : 1;
-  P(g, CYL, 0x5c6168, 0.22, 7, 0.22, 0, 3.5, 0);
-  P(g, BOX, 0x5c6168, 2, 0.12, 0.12, k, 7, 0);
-  P(g, BOX, 0, 0.6, 0.18, 0.35, k * 2, 6.9, 0).material = new THREE.MeshBasicMaterial({ color: 0xffe9b0 });
+  mesh(g, new THREE.CylinderGeometry(0.08, 0.15, 6.6, 12), MAT.galvanised, 0, 3.3, 0);
+  mesh(g, CYL, trimMat, 0, 0.2, 0, 0.55, 0.4, 0.55);
+  mesh(g, tube([[0, 6.5, 0], [k * 0.35, 7.1, 0], [k * 1.3, 7.3, 0], [k * 2.4, 7.22, 0]], 0.06, 20), MAT.galvanised);
+  mesh(g, rbox(0.85, 0.18, 0.36, 0.08), MAT.engine, k * 2.65, 7.18, 0);
+  mesh(g, rbox(0.6, 0.07, 0.26, 0.03), lampGlass, k * 2.67, 7.07, 0);
+  const cone = mesh(g, new THREE.CylinderGeometry(0.2, 2.5, 7, 24, 1, true), coneMat, k * 2.65, 3.55, 0);
+  cone.castShadow = cone.receiveShadow = false;
+  cone.userData.keep = true;
+  cone.userData.lampCone = true;
+  pool(g, 0xffd79a, 3.4, 4.6, k * 2.65, 0.075, 0);
+  bake(g);
 });
-place(130, 4, 9.6, (g, i) => {
+for (const item of roadside) item.g.traverse((o) => o.userData.lampCone && lampCones.push(o));
+
+/** Road signs on two posts. */
+place(130, 4, 12.6, (g, i) => {
   const text = ['SPEED ZONE', 'SHARP BEND', 'DRIVE SAFE', 'CHECKPOINT'][i];
-  const face = tex(256, 128, (q, R) => {
-    R('#0b5d3b', 0, 0, 256, 128);
-    q.strokeStyle = '#fff';
-    q.lineWidth = 8;
-    q.strokeRect(8, 8, 240, 112);
-    q.fillStyle = '#fff';
-    q.font = 'bold 32px sans-serif';
+  const map = tex(512, 256, (q, R) => {
+    R('#0b5d3b', 0, 0, 512, 256);
+    q.strokeStyle = '#eef2ee';
+    q.lineWidth = 10;
+    q.strokeRect(16, 16, 480, 224);
+    q.fillStyle = '#eef2ee';
+    q.font = 'bold 62px system-ui, sans-serif';
     q.textAlign = 'center';
-    q.fillText(text, 128, 75);
+    q.fillText(text, 256, 118, 450);
+    q.font = 'bold 54px system-ui, sans-serif';
+    q.fillText(['\u2191  80', '\u21b1  40', '\u2726  \u2726  \u2726', '\u2193  2 km'][i], 256, 196);
   });
-  P(g, CYL, 0x5c6168, 0.16, 3, 0.16, 0, 1.5, 0);
-  P(g, BOX, 0, 2.6, 1.3, 0.1, 0, 3.4, 0).material = new THREE.MeshBasicMaterial({ map: face });
+  /* Reflective sheeting stays readable after dark. */
+  const face = new THREE.MeshStandardMaterial({ map, roughness: 0.35, metalness: 0.15, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.14 });
+  for (const x of [-0.9, 0.9]) mesh(g, CYL, MAT.galvanised, x, 1.5, -0.08, 0.12, 3, 0.12);
+  mesh(g, BOX, MAT.galvanised, 0, 3.25, -0.02, 2.7, 1.38, 0.06);
+  mesh(g, new THREE.PlaneGeometry(2.62, 1.3), face, 0, 3.25, 0.02);
 });
 
-// Dawn, sunset and fog are applied after the usual scenery is built
-const sunNow = scene.children.find((o) => o.isDirectionalLight);
-const priorBuild = build;
-build = function () {
-  priorBuild();
-  sunNow.color.set(0xfff0d0);
-  const mood = !night && MOODS[sky];
-  if (mood) {
-    scene.background = tex(64, 512, (q, R) => {
-      const g = q.createLinearGradient(0, 0, 0, 300);
-      g.addColorStop(0, mood[0]);
-      g.addColorStop(1, mood[1]);
-      R(g, 0, 0, 64, 512);
-    });
-    scene.fog.color.set(mood[1]);
-    sunNow.color.set(mood[2]);
-  }
-  scene.fog.near = fogOn ? 8 : 45;
-  scene.fog.far = fogOn ? 120 : 280;
-  if (fogOn) {
-    const grey = night ? 0x1a1f2a : 0xaab2b8;
-    scene.fog.color.set(grey);
-    scene.background = new THREE.Color(grey);
-  }
-};
+/* -------------------------------------------------------------------- moments */
 
-// Headlight beam
-const beam = new THREE.Mesh(new THREE.ConeGeometry(2.4, 14, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff1c4, transparent: true, opacity: 0.09, depthWrite: false, blending: THREE.AdditiveBlending }));
-beam.rotation.x = Math.PI / 2;
-scene.add(beam);
-// Water thrown up by the rear wheel
-const spray = Array.from({ length: 24 }, (_, i) => {
-  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, color: 0xbfd3ee, transparent: true, opacity: 0.3, depthWrite: false }));
-  scene.add(m);
-  return { m, age: i / 24 };
-});
-
-// Large on-screen word for the finish and the arrest
 const cineText = document.body.appendChild(document.createElement('div'));
 cineText.id = 'moment';
 let moment = null;
-/** Holds the race for a short scene, then carries on with the normal ending. */
+/** Slow-motion pause with a title, then carry on with done(). */
 function cinematic(kind, seconds, done) {
   moment = { kind, at: s };
   state = 'slow';
@@ -107,7 +94,6 @@ function cinematic(kind, seconds, done) {
     cineText.textContent = cineText.className = '';
     const m = moment;
     moment = null;
-    // The player may have left for the menu meanwhile
     if (state !== 'slow') return;
     state = 'ride';
     if (m.kind === 'finish') s = len;
@@ -120,9 +106,12 @@ end = function (msg) {
   else plainEnd(msg);
 };
 
-// Podium with the player's own rider
+/** Polished metal podium for the top three. */
 const podium = new THREE.Group();
-for (const [px, h, c] of [[0, 1.2, 0xd4af37], [2.4, 0.8, 0xc0c5cc], [-2.4, 0.5, 0xa8693a]]) P(podium, BOX, c, 2.2, h, 2.6, px, h / 2, 0);
+for (const [px, h, c] of [[0, 1.2, 0xd4af37], [2.4, 0.8, 0xc0c5cc], [-2.4, 0.5, 0xa8693a]]) {
+  mesh(podium, rbox(2.2, h, 2.6, 0.07), new THREE.MeshStandardMaterial({ color: lin(c), roughness: 0.28, metalness: 1 }), px, h / 2, 0);
+  mesh(podium, BOX, MAT.plastic, px, h + 0.02, 0, 1.8, 0.04, 2.2);
+}
 podium.visible = false;
 scene.add(podium);
 let place3 = 0;
@@ -146,6 +135,8 @@ finish = function () {
   });
 };
 
+/* --------------------------------------------------------------- every frame */
+
 let lastT = performance.now(), lastSpeed = 0, pull = 0;
 const drawCine = ren.render.bind(ren);
 ren.render = (sc, c) => {
@@ -153,10 +144,10 @@ ren.render = (sc, c) => {
   lastT = now;
   const base = cx(s), moving = state === 'ride' || state === 'slow';
   if (state === 'slow' && moment.kind === 'finish') s += v * 0.25 * dt;
-  // Camera: lean with the bike, tremble at speed, drop back under acceleration
   if (moving && !garage) {
     const accel = (v - lastSpeed) / dt;
     pull += (Math.max(-0.7, Math.min(1.4, accel * 0.06)) - pull) * Math.min(1, dt * 3);
+    /* Vibration builds with speed. */
     const shakeNow = Math.max(0, v - 25) * 0.0012;
     cam.position.x += (Math.random() - 0.5) * shakeNow;
     cam.position.y += (Math.random() - 0.5) * shakeNow;
@@ -177,22 +168,13 @@ ren.render = (sc, c) => {
     while (item.s < s - 15) item.s += item.loop;
     while (item.s > s - 15 + item.loop) item.s -= item.loop;
     item.g.position.set(cx(item.s) - base + item.off, 0, s - item.s);
-    item.g.visible = item.s - s < 260;
-  }
-  beam.visible = false;
-  beam.position.set(x, 0.9, -8);
-  for (const drop of spray) {
-    drop.age = (drop.age + dt * 2.5) % 1;
-    drop.m.visible = rain && moving && v > 8;
-    drop.m.position.set(x + Math.sin(drop.age * 40) * drop.age * 0.7, 0.3 + drop.age * 1.1, 1 + drop.age * 3);
-    drop.m.scale.setScalar(0.3 + drop.age);
+    item.g.visible = item.s - s < (item.g.userData.reach || 240) && !(city === 'Mumbai' && item.off < -11.5);
   }
   if (state === 'slow' && moment.kind === 'busted') {
     cop.visible = true;
     cop.position.set(x + 1.6, 0, -1.5);
     siren.material = M(now % 300 < 150 ? 0xff0000 : 0x0000ff);
   }
-  // Podium stays only while its results are on screen
   const onStage = place3 > 0 && state === 'menu' && !$('result').hidden;
   if (!onStage && !moving) place3 = 0;
   podium.visible = onStage;

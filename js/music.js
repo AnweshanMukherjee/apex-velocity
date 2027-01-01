@@ -125,6 +125,15 @@ let step = 0,
   next = 0,
   // Value or argument: noise
   noise;
+/** All music runs through one volume control, so a race can silence it at once. */
+let musicBus = null;
+function musicOut() {
+  if (!musicBus) {
+    musicBus = ac.createGain();
+    musicBus.connect(ac.destination);
+  }
+  return musicBus;
+}
 /**
  * Plays one synthesised note.
  */
@@ -153,7 +162,7 @@ function voice(n, t, d, type, vol, att = 0.01, cut = 2400) {
   // Route the sound onward
   f.connect(g);
   // Route the sound onward
-  g.connect(ac.destination);
+  g.connect(musicOut());
   // Begin a race
   o.start(t);
   // Call o.stop
@@ -196,7 +205,7 @@ function hit(t, d, vol, freq, type) {
   // Route the sound onward
   f.connect(g);
   // Route the sound onward
-  g.connect(ac.destination);
+  g.connect(musicOut());
   // Begin a race
   o.start(t);
   // Call o.stop
@@ -223,7 +232,7 @@ function kick(t, vol) {
   // Route the sound onward
   o.connect(g);
   // Route the sound onward
-  g.connect(ac.destination);
+  g.connect(musicOut());
   // Begin a race
   o.start(t);
   // Call o.stop
@@ -233,7 +242,7 @@ function kick(t, vol) {
 // Run code repeatedly
 setInterval(() => {
   // Check whether !audio engine or saved progress.mute or audio engine.state differs...
-  if (!ac || save.mute || ac.state != 'running') {
+  if (!ac || save.mute || ac.state != 'running' || state != 'menu') {
     // Set next to 0
     next = 0;
     // Stop here and leave the function

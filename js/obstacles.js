@@ -26,88 +26,46 @@ function randomLane() {
 }
 
 /**
- * Makes a jagged rock by pushing the corners of a faceted ball in and out.
- * @param {number} seed Gives each rock its own shape.
- * @returns {THREE.BufferGeometry}
- */
-function rockShape(seed) {
-  // Faceted ball, half a unit in radius
-  const shape = new THREE.IcosahedronGeometry(0.5, 1);
-  // Its corner positions
-  const points = shape.attributes.position;
-  // A temporary point used while editing
-  const point = new THREE.Vector3();
-  // Visit every corner
-  for (let i = 0; i < points.count; i++) {
-    // Read the corner
-    point.fromBufferAttribute(points, i);
-    // Corners in the same place get the same value, so no gaps open
-    const bump = Math.sin(point.x * 12.7 + point.y * 31.3 + point.z * 17.9 + seed * 7);
-    // Push the corner in or out
-    point.multiplyScalar(1 + bump * 0.28);
-    // Save the new position
-    points.setXYZ(i, point.x, point.y, point.z);
-  }
-  // Recalculate the lighting for the new faces
-  shape.computeVertexNormals();
-  // Hand back the finished rock
-  return shape;
-}
-
-/**
- * Builds a striped barricade or a boulder.
- * @param {number} index Even numbers are barricades, odd numbers are boulders.
- * The kind is stored on the result.
- * @returns {Object} The model and its position on the track.
+ * A jagged boulder heap, a concrete barrier or a metal sawhorse.
+ * Even indexes are road blocks and odd ones boulders, as the rules expect.
  */
 function makeBarrier(index) {
-  // Group that holds the parts of one obstacle
-  const model = new THREE.Group();
-  // Every second obstacle is a boulder
+  let model;
   if (index % 2) {
-    // One large rock, two smaller ones beside it and some loose pebbles
-    for (const [width, height, depth, side, lift, back, colour] of [
-      [1.7, 1.4, 1.4, -0.1, 0.55, 0, 0x7d746a],
-      [1, 0.8, 0.9, 0.75, 0.3, 0.35, 0x938a7e],
-      [0.8, 0.65, 0.8, -0.85, 0.25, 0.4, 0x675f57],
-      [0.35, 0.25, 0.35, 0.3, 0.1, 0.85, 0x8a8176],
-      [0.25, 0.2, 0.25, -0.45, 0.08, 0.95, 0x9d9488],
+    model = new THREE.Group();
+    for (const [width, height, depth, side, lift, back] of [
+      [1.8, 1.5, 1.5, -0.1, 0.4, 0],
+      [1.05, 0.85, 0.95, 0.75, 0.22, 0.35],
+      [0.85, 0.7, 0.85, -0.85, 0.19, 0.4],
+      [0.38, 0.28, 0.38, 0.3, 0.08, 0.9],
+      [0.28, 0.22, 0.28, -0.45, 0.06, 1.0],
+      [0.18, 0.13, 0.18, 0.95, 0.04, 0.8],
     ]) {
-      // Add the rock at its size and place
-      const rock = P(model, rockShape(index + side), colour, width, height, depth, side, lift, back);
-      // Turn each rock differently so no two look alike
+      const rock = mesh(model, rockGeometry(index + side, width > 0.6 ? 4 : 2), rockMat, side, lift, back, width, height, depth);
       rock.rotation.y = index + side * 4;
     }
-    // Soft shadow on the road under the cluster
     shadow(model, 1.4, 1.1);
+    bake(model);
   } else {
-    // Five alternating stripes make the barricade board
-    for (let i = 0; i < 5; i++) {
-      // Red and white in turn
-      P(model, BOX, i % 2 ? 0xffffff : 0xd62828, 0.45, 0.5, 0.2, (i - 2) * 0.45, 0.9, 0);
-    }
-    // Left and right legs
-    for (const side of [-0.9, 0.9]) P(model, BOX, 0x333333, 0.15, 0.8, 0.5, side, 0.4, 0);
+    model = roadblock(index % 4 === 0);
+    pool(model, 0xffa31a, 2, 1.6, 0, 0.07, 0.6);
   }
-  // Show it in the 3D scene
   scene.add(model);
-  // Position is set when the race resets
   return { m: model, s: 0, x: 0, kind: index % 2 ? 'boulder' : 'barricade' };
 }
-
 // The barriers used over and over during a race
 const barriers = Array.from({ length: 10 }, (_, i) => makeBarrier(i));
 // Health potion: its position and a model group
 const potion = { s: 250, x: 0, m: new THREE.Group() };
-// Glowing green bottle
-Q(potion.m, SPH, 0x22c55e, 0.9, 0.9, 0.9, 0, 0, 0);
-// Bottle neck
-Q(potion.m, CYL, 0xd1fae5, 0.3, 0.5, 0.3, 0, 0.6, 0);
-// White cross on the front, upright bar
-P(potion.m, BOX, 0xffffff, 0.14, 0.5, 0.05, 0, 0, 0.46);
-// White cross on the front, flat bar
-P(potion.m, BOX, 0xffffff, 0.5, 0.14, 0.05, 0, 0, 0.46);
-// Add the potion to the scene
+// A glass health bottle with a white cross
+const bottleShape = [[0, -0.48], [0.34, -0.46], [0.4, -0.34], [0.4, 0.2], [0.3, 0.38], [0.13, 0.48], [0.13, 0.66], [0, 0.66]];
+mesh(potion.m, new THREE.LatheGeometry(bottleShape.map(([r, y]) => new THREE.Vector2(r, y)), 28), new THREE.MeshPhysicalMaterial({ color: lin(0x2fd06a), emissive: lin(0x0f8a3a), emissiveIntensity: 0.55, roughness: 0.08, metalness: 0.1, clearcoat: 1, transparent: true, opacity: 0.86 }));
+mesh(potion.m, CYL, MAT.chrome, 0, 0.72, 0, 0.32, 0.14, 0.32);
+for (const face of [-0.41, 0.41]) {
+  mesh(potion.m, BOX, glow(0xffffff, 0.4), 0, -0.06, face, 0.12, 0.38, 0.02);
+  mesh(potion.m, BOX, glow(0xffffff, 0.4), 0, -0.06, face, 0.38, 0.12, 0.02);
+}
+potion.m.scale.setScalar(0.72);
 scene.add(potion.m);
 
 // Seven extra vehicles, so there are sixteen to choose from

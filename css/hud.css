@@ -1,0 +1,29 @@
+/** Instrument panel and on-screen messages: dark glass, thin rules, no cartoon outlines. */
+.race #dash {
+  background: linear-gradient(180deg, rgba(22, 26, 34, 0.72), rgba(6, 8, 12, 0.82));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-top-color: rgba(255, 255, 255, 0.3);
+  border-radius: 18px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+#dash div { font: 600 16px/1.25 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; color: #f2f5f9; font-variant-numeric: tabular-nums; }
+#dash small { font: 600 9px system-ui, sans-serif; letter-spacing: 0.18em; color: #8b95a5; }
+#dial text { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-weight: 600; }
+#bar { height: 2px; background: rgba(255, 255, 255, 0.12); left: 18px; right: 18px; }
+#prog { background: linear-gradient(90deg, #8b95a5, #fff); }
+#health { display: block; width: 66px; height: 4px; margin: 2px auto 4px; background: rgba(255, 255, 255, 0.14); border-radius: 2px; overflow: hidden; }
+#health i { display: block; height: 100%; background: #4cd27a; transition: width 0.2s; }
+#health i.mid { background: #e8b13a; }
+#health i.low { background: #ef4444; }
+body, button, select { font-family: Rajdhani, 'Roboto Condensed', 'Arial Narrow', 'Segoe UI', system-ui, sans-serif; }
+h1 { font-family: Orbitron, 'Eurostile', 'Segoe UI', system-ui, sans-serif; }
+#cd { font: 200 clamp(56px, 15vw, 150px) system-ui, sans-serif; letter-spacing: 0.18em; text-shadow: 0 0 40px rgba(0, 0, 0, 0.65); }
+#moment { font: 200 clamp(38px, 9vw, 92px) system-ui, sans-serif; letter-spacing: 0.45em; padding: 14px 0; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.6); }
+#moment:not(:empty) { background: linear-gradient(90deg, transparent, rgba(4, 6, 10, 0.62) 30% 70%, transparent); }
+#moment.busted { color: #ff5a52; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.7); }
+#warn { font: 600 14px system-ui, sans-serif; letter-spacing: 0.28em; color: #ffc94a; }
+#warn:not(:empty):not(.heli) { left: 50%; transform: translateX(-50%); width: max-content; padding: 7px 16px; background: rgba(8, 10, 14, 0.7); border-left: 3px solid #ffc94a; text-shadow: none; }
+#warn { top: 12%; }
+@media (pointer: coarse) { #warn { top: 30%; } }

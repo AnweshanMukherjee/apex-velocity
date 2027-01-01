@@ -9,13 +9,8 @@ const AGGRO = {
 // Health points before rider toughness and level are applied
 DAMAGE.punch = 6;
 DAMAGE.kick = 9;
-// Each rival gets an arm and a leg that only show while swinging
-const fighters = rivals.map((r) => {
-  const arm = P(r.m, BOX, 0xd9a47a, 1.3, 0.18, 0.18, 0, 1.5, -0.1);
-  const leg = P(r.m, BOX, 0x1c2230, 1.3, 0.22, 0.22, 0, 0.75, 0.2);
-  arm.visible = leg.visible = false;
-  return { r, arm, leg, wait: 3, windup: 0, swing: 0, kick: false, hp: 3 };
-});
+// Timers for each rival; strike.js acts the blows out with their own arms and legs
+const fighters = rivals.map((r) => ({ r, wait: 3, windup: 0, swing: 0, kick: false, hp: 3 }));
 let lastBlow = performance.now();
 const drawRivals = ren.render.bind(ren);
 ren.render = (sc, c) => {
@@ -39,6 +34,7 @@ ren.render = (sc, c) => {
       if (r.hp < f.hp || !alive) f.windup = 0;
       f.hp = r.hp;
       const side = Math.sign(-gap) || 1;
+      f.side = side;
       if (f.windup > 0) {
         f.windup -= dt;
         if (f.windup <= 0) {
@@ -48,22 +44,16 @@ ren.render = (sc, c) => {
             // The blow shoves the player away
             x += side * (f.kick ? 1.4 : 0.6);
             shake = 0.35;
+            takeBlow(side);
             tone(f.kick ? 90 : 120, 0.18, 0.2);
           }
         }
       } else if (inReach && f.wait <= 0 && Math.random() < style.chance * dt) {
         f.kick = Math.random() < 0.4;
-        f.windup = style.warn;
+        f.windup = f.warn = style.warn;
         f.wait = style.wait;
       }
-      // A half-raised limb warns the player; a full one is the strike
-      const limbNow = f.kick ? f.leg : f.arm, reach = f.swing > 0 ? 1 : f.windup > 0 ? 0.45 : 0;
-      f.arm.visible = f.leg.visible = false;
-      limbNow.visible = reach > 0;
-      limbNow.scale.x = 1.5 * reach;
-      limbNow.position.x = side * 0.8 * reach;
     }
-    if (state !== 'ride') f.arm.visible = f.leg.visible = false;
   }
   drawRivals(sc, c);
 };

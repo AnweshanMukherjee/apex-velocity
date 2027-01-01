@@ -1,9 +1,24 @@
 # Apex Velocity 1.0.0
-Static web game: upload this folder to any web server. Local test: `python3 -m http.server`.
+Static web game: upload this whole folder to any web server. Local test: `python3 -m http.server`.
+
+Everything is self-contained: Three.js r128 is in `js/vendor/`, fonts are the system's,
+textures and sounds are generated in code, and the models are our own .glb files.
+
+## Files
 - js/config.js: riders, bikes, engines, unlock points
-- js/world.js: 3D scene and models
+- js/materials.js: canvas-generated textures and shared materials
+- js/world.js: renderer, road, terrain, buildings, trees
+- models/*.glb: bikes, rider, car, auto, lorry, helicopter
+- models/source/: Blender (bpy) scripts that build them; `python3 build.py` rebuilds all
+- js/models.js (generated from the .glb files), js/glb.js: model data and loader
+- js/bikes.js, js/graphics.js: bikes and riders; vehicles, rocks, barriers
+- js/realism.js: sky, reflections, lighting, bloom and lens effects
+- js/fx.js: particles (sparks, debris, smoke, dust, rain)
+- js/strike.js: punch, kick and flinch animation
+- js/hazards.js: police helicopter
+- js/cinema.js: rails, lamps, signs, finish and arrest scenes
 - js/game.js: race logic and input
-- js/dashboard.js: dashboard
+- js/dashboard.js, js/hud.js, css/hud.css: dashboard
 - js/menu.js: menus, garage, music
-Uses Three.js r128 from cdnjs.
-Code is formatted with Prettier. Each file and main function has a JSDoc comment.
+- js/engine.js: race sounds (music plays only on the menus)
+- js/quality.js: graphics levels (Auto, Low, Medium, High) and the loading screen

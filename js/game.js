@@ -599,109 +599,6 @@ function spotsBuild() {
 // End of spotsBuild
 }
 /**
- * Builds the landmark for the current map.
- */
-// Function landmark: takes no inputs
-function landmark() {
-  // Check whether map landmark
-  if (mark) scene.remove(mark);
-  // Create g from (map landmark = new THREE.Group())
-  const g = (mark = new THREE.Group()),
-    // Set white to 0xf1ede2
-    white = 0xf1ede2,
-    // Set red to 0xb5523b
-    red = 0xb5523b,
-    // Set B to (c, w, h, d, sideways position, y) => P(g, BOX, c, w, h, d,...
-    B = (c, w, h, d, x, y) => P(g, BOX, c, w, h, d, x, y, 0),
-    // Set T to (c, w, h, sideways position, y) => P(g, CYL, c, w, h, w, sideways...
-    T = (c, w, h, x, y) => P(g, CYL, c, w, h, w, x, y, 0),
-    // Set V to (c, w, h, sideways position, y) => P(g, CONE, c, w, h, w, sideways...
-    V = (c, w, h, x, y) => P(g, CONE, c, w, h, w, x, y, 0);
-  // Check whether current map equals 'Bengal'
-  if (city == 'Bengal') {
-    // Add a box part
-    B(white, 18, 6, 6, 0, 3);
-    // Add a cylinder part
-    T(white, 8, 3, 0, 7.5);
-    // Add a cone part
-    V(white, 8, 5, 0, 11.5);
-    // Loop: const sideways position of [-8, 8]
-    for (const x of [-8, 8]) {
-      // Add a cylinder part
-      T(white, 3, 8, x, 4);
-      // Add a cone part
-      V(white, 3.5, 3, x, 9.5);
-    // End of the for block
-    }
-  // End of the if block
-  }
-  // Check whether current map equals 'Ladakh'
-  if (city == 'Ladakh') {
-    // Add a box part
-    B(white, 10, 3, 10, 0, 1.5);
-    // Add a box part
-    B(white, 7, 2, 7, 0, 4);
-    // Add a cylinder part
-    T(white, 6, 4, 0, 7);
-    // Add a cone part
-    V(0xffc300, 3, 7, 0, 12.5);
-  // End of the if block
-  }
-  // Check whether current map equals 'Bengaluru'
-  if (city == 'Bengaluru') {
-    // Add a box part
-    B(0xc9c2b4, 20, 7, 6, 0, 3.5);
-    // Loop: let sideways position = -8; sideways position is at most 8;...
-    for (let x = -8; x <= 8; x += 4) T(white, 1, 7, x, 3.5);
-    // Add a cylinder part
-    T(0xc9c2b4, 6, 3, 0, 8.5);
-    // Add a cone part
-    V(0xc9c2b4, 6, 4, 0, 12);
-  // End of the if block
-  }
-  // Check whether current map equals 'Mumbai'
-  if (city == 'Mumbai') {
-    // Loop: const sideways position of [-5, 5]) B(0xc9a66b, 5, 12, 5, sideways...
-    for (const x of [-5, 5]) B(0xc9a66b, 5, 12, 5, x, 6);
-    // Add a box part
-    B(0xc9a66b, 15, 4, 5, 0, 14);
-    // Loop: const sideways position of [-7, 7]) V(0xc9a66b, 2.5, 3, sideways...
-    for (const x of [-7, 7]) V(0xc9a66b, 2.5, 3, x, 17.5);
-  // End of the if block
-  }
-  // Check whether current map equals 'Guwahati'
-  if (city == 'Guwahati') {
-    // Add a box part
-    B(red, 12, 4, 8, 0, 2);
-    // Loop: const sideways position of [-4, 0, 4]
-    for (const x of [-4, 0, 4]) {
-      // Add a cylinder part
-      T(red, 4, 3, x, 5.5);
-      // Add a cone part
-      V(0xd97941, 4, x ? 4 : 7, x, x ? 9 : 10.5);
-    // End of the for block
-    }
-  // End of the if block
-  }
-  // Check whether current map equals 'Chennai'
-  if (city == 'Chennai') {
-    // Loop: let k = 0; k is below 7; k++
-    for (let k = 0; k < 7; k++)
-      // Add a cylinder part
-      T(k % 2 ? white : 0xc1121f, 4 - k * 0.25, 3, 0, 1.5 + k * 3);
-    // Add a cylinder part
-    T(0xfff3b0, 2, 2, 0, 22);
-    // Add a cone part
-    V(0xc1121f, 3, 2, 0, 24);
-  // End of the if block
-  }
-  // Add an item
-  scene.add(g);
-  // Set g.userData.s to 200
-  g.userData.s = 200;
-// End of landmark
-}
-/**
  * Places rivals, traffic and police at the start line.
  */
 // Function spawn: takes no inputs
@@ -970,7 +867,7 @@ function loop(now) {
   // End of the if block
   }
   // Set road heading to real road data ? sample(distance travelled).a : 0
-  K = roadSlope(s);
+  K = typeof roadSlope === 'function' ? roadSlope(s) : 0; /* curves.js may not have loaded on the first frame */
   // Create base from cx(distance travelled)
   const base = cx(s);
   // Loop: const r of road strips

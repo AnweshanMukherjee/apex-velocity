@@ -3,9 +3,7 @@
  */
 
 // Race flow: rules, countdown, finish line, results, day/night
-let night = false,
-  // Set countdown timers to []
-  timers = [];
+let timers = [];
 /**
  * Appends HTML inside an element.
  */
@@ -23,8 +21,8 @@ add(
 $('go').insertAdjacentHTML(
   // Text value: 'beforebegin'
   'beforebegin',
-  // Text value: '<div><button id="day" class="on">☀ Day</button><button...
-  '<div><button id="day" class="on">☀ Day</button><button id="nite">☾ Night</button></div>',
+  // Text value: '<div><button id="day" class="on">☀\uFE0E Day</button><button...
+  '<div><button id="day" class="on">☀\uFE0E Day</button><button id="nite">☾\uFE0E Night</button></div>',
 // End of the $ call
 );
 // Add an item
@@ -56,63 +54,6 @@ const setNight = (n) => {
 $('day').onclick = () => setNight(false);
 // Set $('nite').onclick to () => setNight(true)
 $('nite').onclick = () => setNight(true);
-// lighting
-const lamp = new THREE.PointLight(0xffefc2, 0, 60);
-// Add an item
-scene.add(lamp);
-// Create tint from road strips.map((r) => r.m.material.color.clone())
-const tint = roads.map((r) => r.m.material.color.clone()),
-  // Set dayBuild to build
-  dayBuild = build;
-/**
- * Rebuilds sky and scenery for the selected map.
- */
-// Set build to function ()
-build = function () {
-  // Call dayBuild
-  dayBuild();
-  // Repeat for every item
-  roads.forEach((r, i) =>
-    // Copy the value
-    r.m.material.color.copy(tint[i]).multiplyScalar(night ? 0.45 : 1),
-  // End of the forEach call
-  );
-  // Loop: const l of 3D scene.children
-  for (const l of scene.children) {
-    // Check whether l.isHemisphereLight
-    if (l.isHemisphereLight) l.intensity = night ? 0.35 : 0.9;
-    // Check whether l.isDirectionalLight
-    if (l.isDirectionalLight) l.intensity = night ? 0.12 : 0.6;
-  // End of the for block
-  }
-  // Set headlight.intensity to night setting ? 1.6 : 0
-  lamp.intensity = night ? 1.6 : 0;
-  // Check whether night setting
-  if (night) {
-    // Set the values
-    scene.fog.color.set(0x0b1026);
-    // Set 3D scene.background to tex(512, 512, (q, R) =>
-    scene.background = tex(512, 512, (q, R) => {
-      // Paint a rectangle
-      R('#0b1026', 0, 0, 512, 512);
-      // Loop: let i = 0; i is below 180; i++
-      for (let i = 0; i < 180; i++)
-        // Paint a rectangle
-        R('#fff', Math.random() * 512, Math.random() * 220, 1.5, 1.5);
-      // Set q.fillStyle to '#f5f3d7'
-      q.fillStyle = '#f5f3d7';
-      // Call q.beginPath
-      q.beginPath();
-      // Call q.arc
-      q.arc(420, 70, 22, 0, 7);
-      // Fill the shape
-      q.fill();
-    // End of scene.background
-    });
-  // End of the if block
-  }
-// End of build
-};
 // finish line
 const line = new THREE.Group();
 // Add an item
@@ -129,24 +70,34 @@ const chk = tex(256, 32, (q, R) => {
   }),
   // Set cm to new THREE.MeshBasicMaterial({ map: chk })
   cm = new THREE.MeshBasicMaterial({ map: chk });
-// Create part from (m, w, h, d, sideways position, y) =>
-const part = (m, w, h, d, x, y) => {
-  // Create o from new THREE.Mesh(BOX, m)
-  const o = new THREE.Mesh(BOX, m);
-  // Set the values
-  o.scale.set(w, h, d);
-  // Set the values
-  o.position.set(x, y, 0);
-  // Add an item
-  line.add(o);
-// End of part
-};
-// Call part
-part(cm, 14, 0.04, 2.5, 0, 0.06);
-// Call part
-part(cm, 15, 1.6, 0.3, 0, 6);
-// Loop: const k of [-7.4, 7.4]) part(M(0xd8d8d8), 0.35, 6.8, 0.35, k, 3.4)
-for (const k of [-7.4, 7.4]) part(M(0xd8d8d8), 0.35, 6.8, 0.35, k, 3.4);
+/** Adds one block to the finish gantry. */
+const part = (m, w, h, d, x, y, z = 0) => mesh(line, BOX, m, x, y, z, w, h, d);
+/** Painted banner that names the line. */
+const banner2 = new THREE.MeshStandardMaterial({ map: tex(1024, 128, (q, R) => {
+  R('#101216', 0, 0, 1024, 128);
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) {
+    R((i + j) % 2 ? '#111' : '#f2f2f2', i * 32, j * 32, 32, 32);
+    R((i + j) % 2 ? '#111' : '#f2f2f2', 768 + i * 32, j * 32, 32, 32);
+  }
+  q.fillStyle = '#fff';
+  q.font = '900 78px system-ui, sans-serif';
+  q.textAlign = 'center';
+  q.textBaseline = 'middle';
+  q.fillText('FINISH', 512, 68);
+}), roughness: 0.4 });
+// Checked paint across the road
+const paintLine = new THREE.Mesh(new THREE.PlaneGeometry(14, 2.5).rotateX(-Math.PI / 2), cm);
+paintLine.position.y = 0.03;
+line.add(paintLine);
+// Steel truss and towers
+mesh(line, new THREE.PlaneGeometry(13, 1.6), banner2, 0, 6.1, 0.24);
+for (const y of [5.2, 7]) part(MAT.galvanised, 15.2, 0.16, 0.4, 0, y);
+for (let x = -7.4; x <= 7.4; x += 1.48) strut(line, MAT.galvanised, 0.05, [x, 5.2, 0], [x + 0.74, 7, 0]);
+for (const k of [-7.6, 7.6]) {
+  for (const dx of [-0.22, 0.22]) part(MAT.galvanised, 0.14, 7.1, 0.14, k + dx, 3.55);
+  for (let y = 0.4; y < 7; y += 0.8) strut(line, MAT.galvanised, 0.035, [k - 0.22, y, 0], [k + 0.22, y + 0.8, 0]);
+  part(trimMat, 1, 0.4, 1, k, 0.2);
+}
 // Create paint from renderer.render.bind(renderer)
 const paint = ren.render.bind(ren);
 // Set renderer.render to (sc, c) =>
@@ -156,7 +107,6 @@ ren.render = (sc, c) => {
   // Set the values
   line.position.set(cx(len) - cx(s), 0, s - len);
   // Set the values
-  lamp.position.set(x, 4, -9);
   // Check whether game state equals 'ride'
   if (state == 'ride')
     // Repeat for every item

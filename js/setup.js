@@ -42,7 +42,12 @@ const pickWeather = (name) => {
   setRain(name === 'rain');
   for (const [key, id] of [['dry', 'dry'], ['rain', 'wet'], ['fog', 'fog']]) $(id).className = key === name ? 'on' : '';
 };
-const dawn = option('dawn', 'Dawn', () => pickTime('dawn')), dusk = option('dusk', 'Sunset', () => pickTime('sunset')), fog = option('fog', 'Fog', () => pickWeather('fog'));
+const dawn = option('dawn', 'Dawn', () => pickTime('dawn')), dusk = option('dusk', 'Dusk', () => pickTime('sunset')), fog = option('fog', 'Fog', () => pickWeather('fog'));
+/** Plain white sun-on-the-horizon icons, drawn so that no device swaps in a colour emoji. */
+const horizonIcon = (arrow) =>
+  `<svg viewBox="0 0 16 16" width="1.25em" height="1.25em" aria-hidden="true" style="vertical-align:-.25em;margin-right:.35em" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a4 4 0 0 1 8 0z" fill="currentColor"/><path d="M1 14.5h14M1.8 9.2l1.4.8M14.2 9.2l-1.4.8M8 1.5v5M${arrow}"/></svg>`;
+dawn.insertAdjacentHTML('afterbegin', horizonIcon('5.8 3.7 8 1.5l2.2 2.2'));
+dusk.insertAdjacentHTML('afterbegin', horizonIcon('5.8 4.3 8 6.5l2.2-2.2'));
 $('day').onclick = () => pickTime('day');
 $('nite').onclick = () => pickTime('night');
 $('dry').onclick = () => pickWeather('dry');

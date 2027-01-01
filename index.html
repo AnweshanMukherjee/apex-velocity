@@ -11,13 +11,21 @@
       name="claude:search"
       content="Apex Velocity is a 3D racing game. Pick a timed or podium race, customise rider, bike and engine, and race through city, mountain or coast with a gamepad, keyboard or touch."
     />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;700&family=Orbitron:wght@500;900&display=swap"
-    />
     <link rel="stylesheet" href="css/style.css" />
-  <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="stylesheet" href="css/mobile.css"><script>addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.installOffer = e; });</script></head>
-  <body>
+  <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="stylesheet" href="css/mobile.css"><link rel="stylesheet" href="css/hud.css"><script>addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.installOffer = e; });</script><style>
+/* Until the game is ready, show only the loading screen */
+#boot{position:fixed;inset:0;z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#0b0d12;color:#fff;font:700 28px/1 system-ui,sans-serif;letter-spacing:.18em}
+#boot b{color:#ff2b3d}#boot i{width:180px;height:3px;background:#222733;overflow:hidden}#boot i::after{content:'';display:block;width:40%;height:100%;background:#ff2b3d;animation:boot 1s ease-in-out infinite}
+#boot small{font-size:12px;color:#8a93a6}
+@keyframes boot{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+body.loading>:not(#boot):not(script){visibility:hidden!important}
+</style>
+<script>
+/* Safety net: never leave the loading screen up if something fails */
+addEventListener('load', () => setTimeout(() => { document.body.classList.remove('loading'); document.getElementById('boot')?.remove(); }, 8000));
+</script></head>
+  <body class="loading">
+    <div id="boot"><span>APEX <b>VELOCITY</b></span><i></i><small>LOADING</small></div>
     <button id="quit">‹ Back</button>
     <div id="pad">
       <div>
@@ -71,6 +79,7 @@
         ><button data-go="help">How to play</button
         ><button data-go="about">About the game</button>
         <div><button id="track"></button><button id="mute"></button></div>
+        <button id="gfx"></button>
       </div>
       <div class="panel" id="race">
         <h3>Game mode</h3>
@@ -124,15 +133,23 @@
       </div>
       <p id="status"></p>
     </div>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="js/config.js"></script>
-    <script src="js/world.js"></script>
-    <script src="js/graphics.js"></script>
-    <script src="js/bikes.js"></script>
-<script src="js/game.js"></script>
-    <script src="js/dashboard.js"></script>
-    <script src="js/music.js"></script>
-    <script src="js/menu.js"></script>
-    <script src="js/race.js"></script>
-  <script src="js/curves.js"></script><script src="js/distance.js"></script><script src="js/obstacles.js"></script><script src="js/fx.js"></script><script src="js/realism.js"></script><script src="js/install.js"></script><script src="js/difficulty.js"></script><script src="js/start.js"></script><script src="js/mobile.js"></script><script src="js/tilt.js"></script><script src="js/siren.js"></script><script src="js/fullscreen.js"></script><script src="js/hazards.js"></script><script src="js/guide.js"></script><script src="js/sound.js"></script><script src="js/cinema.js"></script><script src="js/setup.js"></script><script src="js/rivals.js"></script></body>
+    <script defer src="js/vendor/three.min.js"></script>
+    <script defer src="js/vendor/Sky.js"></script>
+    <script defer src="js/vendor/CopyShader.js"></script>
+    <script defer src="js/vendor/LuminosityHighPassShader.js"></script>
+    <script defer src="js/vendor/EffectComposer.js"></script>
+    <script defer src="js/vendor/RenderPass.js"></script>
+    <script defer src="js/vendor/ShaderPass.js"></script>
+    <script defer src="js/vendor/UnrealBloomPass.js"></script>
+    <script defer src="js/config.js"></script>
+    <script defer src="js/materials.js"></script><script defer src="js/models.js"></script><script defer src="js/glb.js"></script>
+    <script defer src="js/graphics.js"></script>
+    <script defer src="js/bikes.js"></script>
+    <script defer src="js/world.js"></script>
+<script defer src="js/game.js"></script>
+    <script defer src="js/dashboard.js"></script>
+    <script defer src="js/music.js"></script>
+    <script defer src="js/menu.js"></script>
+    <script defer src="js/race.js"></script>
+  <script defer src="js/curves.js"></script><script defer src="js/distance.js"></script><script defer src="js/obstacles.js"></script><script defer src="js/fx.js"></script><script defer src="js/realism.js"></script><script defer src="js/install.js"></script><script defer src="js/difficulty.js"></script><script defer src="js/start.js"></script><script defer src="js/mobile.js"></script><script defer src="js/tilt.js"></script><script defer src="js/siren.js"></script><script defer src="js/fullscreen.js"></script><script defer src="js/hazards.js"></script><script defer src="js/guide.js"></script><script defer src="js/sound.js"></script><script defer src="js/cinema.js"></script><script defer src="js/setup.js"></script><script defer src="js/rivals.js"></script><script defer src="js/strike.js"></script><script defer src="js/hud.js"></script><script defer src="js/quality.js"></script><script defer src="js/engine.js"></script></body>
 </html>
