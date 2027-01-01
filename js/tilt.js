@@ -82,10 +82,6 @@ function showSteering() {
   document.body.classList.toggle('tilt', wantsTilt && tiltSeen);
   // The choice is offered only when a tilt signal has arrived
   $('steer').hidden = !tiltSeen;
-  // How to Play describes only the controls this device can use
-  $('touchHelp').textContent =
-    (tiltSeen ? 'tilt the phone or use the arrow buttons to steer' : 'use the arrow buttons to steer') +
-    ', with punch and kick on the left and brake and gas on the right.';
 }
 
 /**

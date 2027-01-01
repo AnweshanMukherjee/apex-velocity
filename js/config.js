@@ -136,9 +136,13 @@ const riders = () => (mode == 'chrono' ? 5 : field - 1);
 let raceKm = 3;
 // Difficulty: rival and police speed multipliers; `gap` spaces out boulders and barricades
 const LEVELS = {
-  amateur: { name: 'Amateur', rival: 0.88, police: 0.78, gap: 1.6 },
-  pro: { name: 'Pro', rival: 1.1, police: 0.88, gap: 1 },
-  legendary: { name: 'Legendary', rival: 1.22, police: 0.96, gap: 0.6 },
+  amateur: { name: 'Amateur', rival: 0.8, police: 0.7, gap: 2, hurt: 0.6 },
+  pro: { name: 'Pro', rival: 1.08, police: 0.86, gap: 1, hurt: 1 },
+  legendary: { name: 'Legendary', rival: 1.22, police: 0.96, gap: 0.55, hurt: 1.4 },
 };
+// Health points lost by a Rookie on Pro for each kind of harm
+const DAMAGE = { rival: 11, barrier: 8, offRoad: 5, helicopter: 7 };
+/** Health points actually lost, after rider toughness and level. */
+const hurt = (base) => Math.max(1, Math.round(base * RIDERS[save.r].damage * difficulty().hurt));
 /** Settings of the chosen level. */
 const difficulty = () => LEVELS[save.level] || LEVELS.pro;

@@ -192,7 +192,7 @@ function updateObstacles() {
       // Lose most of the speed
       v *= 0.35;
       // Lose 8 health
-      hp -= Math.round(8 * RIDERS[save.r].damage);
+      hp -= hurt(DAMAGE.barrier);
       // Shake the camera
       shake = 0.5;
       // Low thud

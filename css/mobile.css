@@ -39,3 +39,31 @@ html, body { overflow: hidden; overscroll-behavior: none; }
   body:not(.tilt) #pad div:nth-child(1) { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
   body:not(.tilt) #pad div:nth-child(2) { bottom: calc(28vmin + 24px); }
 }
+/* Rider and bike bars */
+#specs { width: 100%; }
+.meter { display: grid; grid-template-columns: 7em 1fr 11em; gap: 6px; align-items: center; font-size: 13px; text-align: left; }
+.meter i { height: 8px; background: #ffffff22; }
+.meter b { display: block; height: 100%; background: #ff1e3c; }
+.meter em { font-style: normal; }
+/* How to Play and About tables */
+#menu.reading { overflow: auto; touch-action: pan-y; justify-content: flex-start; }
+.reading #help, .reading #about { max-width: min(760px, 96vw); touch-action: pan-y; }
+#help table, #about table { width: 100%; border-collapse: collapse; font-size: 14px; }
+#help td, #help th, #about td, #about th { border: 1px solid #ffffff2a; padding: 4px 8px; text-align: left; }
+#help th { color: #ff1e3c; }
+/* Result message stays on its own line above the Race button */
+#home > #msg { flex-basis: 100%; width: 100%; text-align: center; }
+/* Off-road and helicopter warnings */
+#warn { position: fixed; top: 26%; width: 100%; text-align: center; pointer-events: none; font: 700 18px system-ui; color: #ffd54a; text-shadow: 0 2px 4px #000; }
+/* Polished guide tables */
+#help h3, #about h3 { align-self: stretch; margin: 16px 0 4px; padding: 6px 12px; text-align: left; color: #fff; border-left: 4px solid #ff1e3c; background: linear-gradient(90deg, #ff1e3c33, transparent); }
+#help table, #about table { border-collapse: separate; border-spacing: 0; overflow: hidden; border: 1px solid #ffffff1f; border-radius: 10px; background: #0e1118e6; box-shadow: 0 8px 24px #0008; }
+#help td, #help th, #about td, #about th { border: 0; border-bottom: 1px solid #ffffff14; padding: 9px 12px; }
+#help th { background: #1b1f2b; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: #ff6072; }
+#help tr:nth-child(odd) td, #about tr:nth-child(odd) td { background: #ffffff08; }
+#help tr:last-child td, #about tr:last-child td { border-bottom: 0; }
+#help td:first-child, #about td:first-child { font-weight: 700; color: #fff; }
+#help td, #about td { color: #c7ccd8; }
+#about th { display: none; }
+/* Helicopter notice: white on a dark panel so it is easy to read */
+#warn.heli { left: 50%; transform: translateX(-50%); width: max-content; max-width: 92vw; padding: 8px 16px; color: #fff; text-shadow: none; background: #000c; border: 1px solid #fff6; border-radius: 8px; }

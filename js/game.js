@@ -371,11 +371,11 @@ function fight(dt, g) {
           // Increase r.x by (r.x is below c.x ? -1 : 1) * seconds since the last frame * 7
           r.x += (r.x < c.x ? -1 : 1) * dt * 7;
       // Check whether Math.abs(r.s - distance travelled) is below 3 and Math.abs(r.x -...
-      if (Math.abs(r.s - s) < 3 && Math.abs(r.x - x) < 2.4 && r.hit <= 0) {
+      if (r.s - s > -0.5 && r.s - s < 2.2 && Math.abs(r.x - x) < 1.2 && v > 2 && r.hit <= 0) {
         // Set r.hit to 1.5
         r.hit = 1.5;
         // Decrease health by Math.round(11 * BIKES[saved progress.b].drift)
-        hp -= Math.round(11 * BIKES[save.b].drift * RIDERS[save.r].damage);
+        hp -= hurt(DAMAGE.rival * BIKES[save.b].drift);
         // Set camera shake to 0.3
         shake = 0.3;
         // Play a sound effect
@@ -733,7 +733,7 @@ function spawn() {
       // Property down: 0
       down: 0,
       // Property hit: 2
-      hit: 2,
+      hit: 4,
     // End of the assign call
     }),
   // End of the forEach call
