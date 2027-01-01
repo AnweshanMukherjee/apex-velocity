@@ -401,7 +401,7 @@ function fight(dt, g) {
   // End of the if block
   }
   // Check whether distance travelled is above 500
-  if (s > 500) {
+  if (s > 500 && !difficulty().noPolice) {
     // Set police bike.v to Math.min(ENGINES[saved progress.e].top * 0.8, (police bike.v or...
     police.v = Math.min(ENGINES[save.e].top * difficulty().police, (police.v || 20) + dt * 3);
     // Increase police bike.s by police bike.v * seconds since the last frame
@@ -1070,7 +1070,7 @@ function loop(now) {
   // Set the values
   cop.position.set(cx(police.s) - base + police.x, 0, s - police.s);
   // Set police model.visible to game state equals 'ride' and distance travelled is above 500
-  cop.visible = state == 'ride' && s > 500;
+  cop.visible = state == 'ride' && s > 500 && !difficulty().noPolice;
   // Set siren.material to M(now % 300 is below 150 ? 0xff0000 : 0x0000ff)
   siren.material = M(now % 300 < 150 ? 0xff0000 : 0x0000ff);
   // Check whether vol and game state equals 'ride'

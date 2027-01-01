@@ -38,3 +38,5 @@ setInterval(() => {
 Object.assign(SONGS[0], { bpm: 92, lw: 'triangle', hat: '....x.......x...' });
 Object.assign(SONGS[1], { name: 'Night Run', bpm: 104, chords: [[45, 57, 60, 64], [43, 55, 58, 62], [41, 53, 56, 60], [40, 52, 56, 59]], bw: 'sawtooth', lw: 'sine', kick: 'x...x...x...x...', snare: '....x.......x...', hat: '..x...x...x...x.' });
 Object.assign(SONGS[2], { bpm: 66 });
+// Show the renamed track straight away
+musicUI();

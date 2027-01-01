@@ -136,6 +136,8 @@ const riders = () => (mode == 'chrono' ? 5 : field - 1);
 let raceKm = 3;
 // Difficulty: rival and police speed multipliers; `gap` spaces out boulders and barricades
 const LEVELS = {
+  // Amateur settings with the police switched off
+  kids: { name: 'Kids', rival: 0.8, police: 0.7, gap: 2, hurt: 0.6, noPolice: true },
   amateur: { name: 'Amateur', rival: 0.8, police: 0.7, gap: 2, hurt: 0.6 },
   pro: { name: 'Pro', rival: 1.08, police: 0.86, gap: 1, hurt: 1 },
   legendary: { name: 'Legendary', rival: 1.22, police: 0.96, gap: 0.55, hurt: 1.4 },

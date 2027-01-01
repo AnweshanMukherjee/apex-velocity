@@ -67,3 +67,24 @@ html, body { overflow: hidden; overscroll-behavior: none; }
 #about th { display: none; }
 /* Helicopter notice: white on a dark panel so it is easy to read */
 #warn.heli { left: 50%; transform: translateX(-50%); width: max-content; max-width: 92vw; padding: 8px 16px; color: #fff; text-shadow: none; background: #000c; border: 1px solid #fff6; border-radius: 8px; }
+/* Race setup cards */
+#race { max-width: min(980px, 96vw); }
+.panel#race { flex-direction: column; }
+.cards { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: stretch; }
+.card { flex: 1 1 280px; max-width: 320px; padding: 8px 10px; background: #0e1118e6; border: 1px solid #ffffff1f; border-radius: 10px; }
+.card h4 { margin: 0 0 6px; color: #ff6072; letter-spacing: 0.15em; text-transform: uppercase; text-align: left; }
+.row { display: flex; align-items: center; gap: 6px; margin: 5px 0; text-align: left; }
+.row > b { width: 5.2em; font-size: 13px; color: #aab; }
+.opts { display: flex; flex-wrap: wrap; flex: 1; gap: 3px; }
+.card button { padding: 7px 10px; font-size: 13px; letter-spacing: 0.05em; clip-path: none; transform: none; }
+#race #terrains button { margin: 0 3px 0 0; }
+.actions { display: flex; gap: 12px; justify-content: center; align-items: center; }
+.spare { display: none; }
+.drop { position: relative; }
+.list { position: absolute; z-index: 5; top: 100%; left: 0; min-width: 100%; max-height: 190px; overflow-y: auto; touch-action: pan-y; background: #101218; border: 1px solid #ff1e3c; display: flex; flex-direction: column; }
+.list button { white-space: nowrap; flex: none; }
+/* Finish and arrest banners */
+#moment { position: fixed; top: 24%; width: 100%; text-align: center; pointer-events: none; font: 900 italic clamp(48px, 13vw, 130px) Orbitron, sans-serif; color: #fff; text-shadow: 4px 4px 0 #ff1e3c; }
+#moment.busted { color: #ff3b3b; text-shadow: 4px 4px 0 #10204a; }
+/* Podium shows beside the results */
+.side #result { width: 44%; padding-left: 2vw; }
