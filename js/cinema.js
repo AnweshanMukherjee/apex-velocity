@@ -179,7 +179,7 @@ ren.render = (sc, c) => {
     item.g.position.set(cx(item.s) - base + item.off, 0, s - item.s);
     item.g.visible = item.s - s < 260;
   }
-  beam.visible = moving && (night || fogOn || rain);
+  beam.visible = false;
   beam.position.set(x, 0.9, -8);
   for (const drop of spray) {
     drop.age = (drop.age + dt * 2.5) % 1;
