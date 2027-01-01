@@ -56,6 +56,64 @@
     $('mpwait').textContent = !hosting ? 'Waiting for the host to start the race.' : players.length < 2 ? 'Share the code with up to three friends.' : players.length + ' riders ready.';
   }
 
+  /* ------------------------------------------------------- the keyboard */
+
+  /**
+   * Phones often refuse to open their own keyboard over a full-screen game,
+   * so touch screens type the name and room code on this one instead.
+   */
+  const pad = Object.assign(document.createElement('div'), { id: 'keys', hidden: true });
+  const shown = document.createElement('output');
+  let field = null;
+  const closeKeys = () => {
+    pad.hidden = true;
+    if (field) field.classList.remove('typing');
+    field = null;
+  };
+  function type(key) {
+    if (!field) return;
+    if (key === 'Done') {
+      /* The keyboard covers the Join button, so finishing a full code joins straight away. */
+      const ready = field.id === 'mpcode' && field.value.length === 5;
+      closeKeys();
+      return ready ? join() : undefined;
+    }
+    if (key === 'Delete') field.value = field.value.slice(0, -1);
+    else if (field.value.length < field.maxLength) field.value += key === 'Space' ? ' ' : key;
+    /* Names start with a capital and continue in small letters. */
+    if (field.id === 'mpname') field.value = field.value.toLowerCase().replace(/(^| )\S/g, (c) => c.toUpperCase());
+    shown.textContent = field.value || field.placeholder;
+  }
+  pad.append(shown);
+  for (const line of ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM']) {
+    const row = document.createElement('div'), list = [...line];
+    if (line[0] === 'Z') list.push('Space', 'Delete', 'Done');
+    row.append(...list.map((key) => Object.assign(document.createElement('button'), { textContent: key, className: key.length > 1 ? 'wide' : '', onclick: () => type(key) })));
+    pad.append(row);
+  }
+  document.body.append(pad);
+  if (matchMedia('(pointer: coarse)').matches) {
+    for (const input of [$('mpname'), $('mpcode')]) {
+      input.readOnly = true;
+      input.inputMode = 'none';
+      input.addEventListener('click', () => {
+        if (input.disabled) return;
+        closeKeys();
+        field = input;
+        field.classList.add('typing');
+        shown.textContent = field.value || field.placeholder;
+        pad.hidden = false;
+      });
+      /* A keyboard plugged into a tablet still works. */
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Backspace') type('Delete');
+        else if (/^[a-z0-9 ]$/i.test(e.key)) type(e.key === ' ' ? 'Space' : e.key.toUpperCase());
+      });
+    }
+    /* Tapping anywhere else puts the keyboard away. */
+    addEventListener('pointerdown', (e) => field && !pad.contains(e.target) && e.target !== field && closeKeys(), true);
+  }
+
   /** The library is only downloaded when someone opens the lobby. */
   function library() {
     if (window.Peer) return Promise.resolve();
