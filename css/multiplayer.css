@@ -1,0 +1,12 @@
+/* Lobby for playing with friends, and the name tags' panel styles. */
+#mp { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; max-width: 520px; }
+#mp[hidden], #mp [hidden] { display: none !important; }
+#mp h3, #mp p { margin: 0; }
+#mp .row { display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; }
+#mp input { font: 600 16px system-ui, sans-serif; color: #fff; background: #12141a; border: 1px solid #ffffff40; border-left: 3px solid #e11d34; border-radius: 4px; padding: 9px 12px; width: 190px; text-align: center; }
+#mp input#mpcode { text-transform: uppercase; letter-spacing: .3em; }
+#mp .code { font: 800 30px ui-monospace, monospace; letter-spacing: .35em; padding-left: .35em; }
+#mp ol { margin: 0; padding: 0; list-style: none; display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+#mp li { border: 1px solid #ffffff33; border-radius: 4px; padding: 5px 12px; font-weight: 600; }
+#mp li.me { border-color: #e11d34; background: #e11d3433; }
+#mpmsg { min-height: 1.2em; color: #ffb4bd; }

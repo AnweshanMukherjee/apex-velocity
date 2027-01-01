@@ -70,7 +70,7 @@ function bike(body, look = {}) {
   const g = new THREE.Group();
   const classic = look.kind !== undefined ? look.kind % 2 === 0 : body % 2 === 0;
   /* Only the player's bike (the one with a chosen kind) gets the detailed models. */
-  const detailed = look.kind !== undefined;
+  const detailed = look.kind !== undefined && !look.lite;
   shadow(g, 0.55, 1.35);
 
   const { frame, wheels } = machine(classic, body, detailed);

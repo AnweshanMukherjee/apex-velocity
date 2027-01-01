@@ -25,7 +25,7 @@ ren.render = (sc, c) => {
     } else {
       f.wait -= dt;
       f.swing -= dt;
-      const alive = style && r.down <= 0;
+      const alive = style && r.down <= 0 && !r.human; // friends throw their own punches
       // Aggressive rivals edge towards the player when nearby
       if (alive && Math.abs(ahead) < 8) r.x += Math.sign(x + Math.sign(gap || 1) * 1.8 - r.x) * style.close * dt;
       // Only rivals alongside or just ahead may attack, so nothing hits from out of sight

@@ -74,6 +74,10 @@
     draw(sc, c);
   };
 
+  /** Shows a friend's punch or kick, sent over the network. */
+  window.act = (model, kind, k) => moves.set(model, { kind, k, t: 0 });
+  /** Used by net.js when a blow lands on a rider over the network. */
+  window.flinch = (model, dir) => blows.set(model, { dir, t: 0 });
   /** Called by rivals.js when one of their blows reaches the player. */
   window.takeBlow = (dir) => blows.set(me, { dir, t: 0 });
 })();
