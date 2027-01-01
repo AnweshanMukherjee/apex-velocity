@@ -21,6 +21,7 @@
       <div class="row"><button id="mpcreate">Create a room</button></div>
       <p>or join one</p>
       <div class="row"><input id="mpcode" maxlength="5" placeholder="CODE" autocomplete="off"><button id="mpenter">Join</button></div>
+      <div class="row"><button id="mptest">Test connection</button></div>
     </div>
     <div id="mproom" hidden>
       <p>Room code</p><p class="code" id="mpshow"></p>
@@ -142,6 +143,59 @@
     note(message);
   }
 
+  /* ------------------------------------------------------- finding what is wrong */
+
+  /** Can the introduction service be reached at all? */
+  function testService() {
+    return new Promise((done) => {
+      const started = performance.now(), probe = new Peer(window.APEX_PEER || {});
+      const finish = (text) => {
+        clearTimeout(limit_);
+        probe.destroy();
+        done(text);
+      };
+      const limit_ = setTimeout(() => finish('no answer in 20 s'), 20000);
+      probe.on('open', () => finish('OK (' + ((performance.now() - started) / 1000).toFixed(1) + ' s)'));
+      probe.on('error', (error) => finish('failed (' + error.type + ')'));
+    });
+  }
+
+  /** Which routes to another phone does this network allow? */
+  async function testRoutes() {
+    /* Ask the library which STUN and relay servers it would really use. */
+    const sample = new Peer(window.APEX_PEER || {}), config = sample.options.config;
+    sample.destroy();
+    const found = new Set();
+    try {
+      const probe = new RTCPeerConnection(config);
+      probe.createDataChannel('test');
+      await new Promise((done) => {
+        setTimeout(done, 8000);
+        probe.onicecandidate = (e) => {
+          if (!e.candidate) return done();
+          const type = / typ (\w+)/.exec(e.candidate.candidate);
+          if (type) found.add(type[1]);
+        };
+        probe.createOffer().then((offer) => probe.setLocalDescription(offer));
+      });
+      probe.close();
+    } catch (e) {
+      return 'This browser blocks peer-to-peer connections.';
+    }
+    return `Direct route: ${found.has('srflx') ? 'yes' : 'no'}. Backup relay: ${found.has('relay') ? 'yes' : 'no'}.`;
+  }
+
+  async function report() {
+    note('Testing, about 20 seconds…');
+    try {
+      await library();
+    } catch (e) {
+      return note('Could not load the multiplayer files.');
+    }
+    const [service, routes] = await Promise.all([testService(), testRoutes()]);
+    if (!inRoom()) note(`Connection service: ${service}. ${routes}`);
+  }
+
   async function open(id) {
     note('Connecting…');
     try {
@@ -153,12 +207,12 @@
     const made = new Peer(id, window.APEX_PEER || {});
     peer = made;
     clearTimeout(timer);
-    timer = setTimeout(() => peer === made && !room && leave('Could not connect. Check the internet and try again.'), 15000);
+    timer = setTimeout(() => peer === made && !room && leave('The connection service did not answer. Tap Test connection.'), 30000);
     made.on('error', (error) => {
       if (peer !== made) return;
       if (error.type === 'unavailable-id') return create();
       if (error.type === 'peer-unavailable') return leave('No room has that code.');
-      if (!room) leave('Could not connect. Check the internet and try again.');
+      if (!room) leave('Could not connect (' + error.type + '). Tap Test connection.');
     });
     /* Losing the introduction service does not break races already connected. */
     made.on('disconnected', () => peer === made && !made.destroyed && made.reconnect());
@@ -225,6 +279,10 @@
     if (!made) return;
     made.on('open', () => {
       if (peer !== made || hostLink) return;
+      /* The service answered; now allow time to find a route to the host's phone. */
+      clearTimeout(timer);
+      note('Finding the host…');
+      timer = setTimeout(() => peer === made && !room && leave("Could not link to the host's phone. Keep the host's game open on screen, or put both phones on one Wi-Fi."), 30000);
       hostLink = made.connect(PREFIX + code, { reliable: true, serialization: 'json' });
       hostLink.on('open', () => hostLink && hostLink.send({ t: 'hello', name, ...look() }));
       hostLink.on('data', (m) => {
@@ -253,6 +311,11 @@
   $('mpcreate').onclick = create;
   $('mpenter').onclick = join;
   $('mpleave').onclick = () => leave();
+  $('mptest').onclick = report;
+  /* A phone drops the service while the host is in another app sharing the code: sign in again. */
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && peer && !peer.destroyed && peer.disconnected) peer.reconnect();
+  });
   $('mpback').onclick = () => show('home');
   $('mpsetup').onclick = () => show('race');
   $('mpcopy').onclick = () => {
