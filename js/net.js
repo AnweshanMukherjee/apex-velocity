@@ -1,7 +1,8 @@
 /**
  * @file Online races for up to four friends, joined by a room code.
  *
- * The phones talk to each other directly (WebRTC). The free PeerJS service only introduces them.
+ * The phones talk to each other directly (WebRTC) when their network allows it; the free PeerJS
+ * service introduces them. When it does not, messages travel through a free public MQTT server.
  * The player who creates the room is the host: it relays everyone's position and runs the
  * computer riders. Each player still runs their own physics, health, police and pick-ups.
  * Traffic, barricades and boulders come from a shared random seed so everyone sees the same road.
@@ -34,8 +35,12 @@
   </div>`);
 
   let peer = null, hostLink = null, hosting = false, myId = 0, room = '', ownLevel = null, timer = 0;
-  let players = [], links = new Map(), race = null;
+  let players = [], links = new Map(), race = null, relays = [], session = 0;
+  const BROKERS = window.APEX_RELAY || ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+  const ROOT = 'apexvelocity1/';
   const inRoom = () => !!room;
+  /** True when anyone is connected through a message server rather than directly. */
+  const relayed = () => (hosting ? [...links.values()].some((l) => l.relayed) : !!(hostLink && hostLink.relayed));
   const note = (text) => ($('mpmsg').textContent = text);
   const clean = (name) => String(name || '').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 12) || 'Rider';
   const num = (n, low, high) => (Number.isFinite(n) ? Math.max(low, Math.min(high, n)) : 0);
@@ -54,7 +59,7 @@
     $('mpshow').textContent = room;
     $('mplist').replaceChildren(...players.map((p) => Object.assign(document.createElement('li'), { textContent: p.name + (p.id === 0 ? ' (host)' : ''), className: p.id === myId ? 'me' : '' })));
     $('mpsetup').hidden = !hosting;
-    $('mpwait').textContent = !hosting ? 'Waiting for the host to start the race.' : players.length < 2 ? 'Share the code with up to three friends.' : players.length + ' riders ready.';
+    $('mpwait').textContent = (!hosting ? 'Waiting for the host to start the race.' : players.length < 2 ? 'Share the code with up to three friends.' : players.length + ' riders ready.') + (relayed() ? ' Using the backup server.' : '');
   }
 
   /* ------------------------------------------------------- the keyboard */
@@ -126,13 +131,18 @@
 
   function leave(message = '') {
     clearTimeout(timer);
-    const old = peer;
+    const old = peer, wires = [hostLink, ...links.values()], servers = relays;
+    session++;
     peer = hostLink = null;
     hosting = false;
     room = '';
     players = [];
     links = new Map();
+    relays = [];
     endRace();
+    /* Say goodbye on the backup route before closing it. */
+    for (const wire of wires) if (wire && wire.relayed) wire.close();
+    servers.forEach((server) => server.close());
     if (old) old.destroy();
     if (ownLevel !== null) {
       save.level = ownLevel;
@@ -185,6 +195,62 @@
     return `Direct route: ${found.has('srflx') ? 'yes' : 'no'}. Backup relay: ${found.has('relay') ? 'yes' : 'no'}.`;
   }
 
+  /** Is any of the backup message servers reachable? */
+  function testRelay() {
+    return new Promise((done) => {
+      const probes = [], finish = (ok) => {
+        probes.forEach((p) => p.close());
+        done(ok);
+      };
+      BROKERS.forEach((url) => probes.push(mqttClient(url, { topic: ROOT + 'test', up: () => finish(true), message: () => {} })));
+      setTimeout(() => finish(false), 8000);
+    });
+  }
+
+  /* ------------------------------------------------------- the backup route */
+
+  /** Looks like a direct link, but carries messages through a message server. */
+  function wire(post) {
+    const heard = { data: null, close: null };
+    let last = performance.now();
+    const link = {
+      open: true,
+      relayed: true,
+      on: (event, fn) => (heard[event] = fn),
+      send: (m) => link.open && post({ m }),
+      receive(packet) {
+        if (!link.open) return;
+        last = performance.now();
+        if (packet.bye) end();
+        else if (packet.m && heard.data) heard.data(packet.m);
+      },
+      close() {
+        if (!link.open) return;
+        post({ bye: 1 });
+        end();
+      },
+      /** Stop quietly, without telling the other side. */
+      forget() {
+        link.open = false;
+        clearInterval(beat);
+      },
+    };
+    const end = () => {
+      link.forget();
+      if (heard.close) heard.close();
+    };
+    const beat = setInterval(() => (performance.now() - last > 25000 ? end() : post({ ping: 1 })), 2000);
+    return link;
+  }
+
+  const parse = (text) => {
+    try {
+      return JSON.parse(text) || {};
+    } catch (e) {
+      return {};
+    }
+  };
+
   async function report() {
     note('Testing, about 20 seconds…');
     try {
@@ -192,48 +258,75 @@
     } catch (e) {
       return note('Could not load the multiplayer files.');
     }
-    const [service, routes] = await Promise.all([testService(), testRoutes()]);
-    if (!inRoom()) note(`Connection service: ${service}. ${routes}`);
+    const [service, routes, servers] = await Promise.all([testService(), testRoutes(), testRelay()]);
+    if (!inRoom()) note(`Connection service: ${service}. ${routes} Backup server: ${servers ? 'yes' : 'no'}.`);
   }
 
-  async function open(id) {
-    note('Connecting…');
+  /** Sign in to the introduction service; returns null if that cannot even start. */
+  async function open(id, mine, failed) {
     try {
       await library();
     } catch (e) {
-      note('Could not load multiplayer. Check your internet connection.');
       return null;
     }
+    if (mine !== session) return null;
     const made = new Peer(id, window.APEX_PEER || {});
     peer = made;
-    clearTimeout(timer);
-    timer = setTimeout(() => peer === made && !room && leave('The connection service did not answer. Tap Test connection.'), 30000);
-    made.on('error', (error) => {
-      if (peer !== made) return;
-      if (error.type === 'unavailable-id') return create();
-      if (error.type === 'peer-unavailable') return leave('No room has that code.');
-      if (!room) leave('Could not connect (' + error.type + '). Tap Test connection.');
-    });
+    made.on('error', (error) => peer === made && failed(error));
     /* Losing the introduction service does not break races already connected. */
     made.on('disconnected', () => peer === made && !made.destroyed && made.reconnect());
     return made;
   }
 
+  /** Forget any earlier attempt and start a new one. */
+  function fresh() {
+    leave();
+    note('Connecting…');
+    return session;
+  }
+
+  /** Host: the room is ready as soon as either route answers. */
+  function ready(code) {
+    if (room) return;
+    clearTimeout(timer);
+    hosting = true;
+    room = code;
+    myId = 0;
+    players = [{ id: 0, name: myName(), ...look() }];
+    note('');
+    paint();
+  }
+
+  function listenRelay(code, mine) {
+    const guests = new Map();
+    for (const url of BROKERS) {
+      const server = mqttClient(url, {
+        topic: `${ROOT}${code}/host`,
+        up: () => mine === session && ready(code),
+        message(text) {
+          const packet = parse(text), from = String(packet.f);
+          if (mine !== session || !/^[a-z0-9]{6,12}$/.test(from)) return;
+          let link = guests.get(from);
+          if (!link && packet.m && packet.m.t === 'hello') {
+            link = wire((p) => server.publish(`${ROOT}${code}/${from}`, JSON.stringify(p)));
+            guests.set(from, link);
+            admit(link);
+          }
+          if (link) link.receive(packet);
+        },
+      });
+      relays.push(server);
+    }
+  }
+
   async function create() {
-    if (peer) peer.destroy();
+    const mine = fresh();
     const code = Array.from({ length: 5 }, () => LETTERS[(Math.random() * LETTERS.length) | 0]).join('');
-    const made = await open(PREFIX + code);
+    timer = setTimeout(() => mine === session && !room && leave('Could not create a room. Tap Test connection.'), 30000);
+    listenRelay(code, mine);
+    const made = await open(PREFIX + code, mine, (error) => error.type === 'unavailable-id' && create());
     if (!made) return;
-    made.on('open', () => {
-      if (peer !== made || room) return;
-      clearTimeout(timer);
-      hosting = true;
-      room = code;
-      myId = 0;
-      players = [{ id: 0, name: myName(), ...look() }];
-      note('');
-      paint();
-    });
+    made.on('open', () => peer === made && ready(code));
     made.on('connection', admit);
   }
 
@@ -275,29 +368,70 @@
   async function join() {
     const code = $('mpcode').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (code.length !== 5) return note('Type the 5-letter room code.');
-    const name = myName(), made = await open();
-    if (!made) return;
+    const name = myName(), mine = fresh(), hello = { t: 'hello', name, ...look() };
+    let backup = false;
+
+    /* Whatever the host says, over either route. */
+    const heard = (m) => {
+      if (mine !== session || !m || typeof m !== 'object') return;
+      if (m.t === 'no') return leave(String(m.why).slice(0, 80));
+      if (m.t === 'welcome' && !room) {
+        clearTimeout(timer);
+        myId = m.id;
+        room = code;
+        note('');
+        paint();
+      } else receive(m);
+    };
+    const hostGone = () => mine === session && leave('The host left the room.');
+    const useBackup = () => {
+      if (backup || room || mine !== session) return;
+      backup = true;
+      clearTimeout(timer);
+      const direct = peer;
+      peer = hostLink = null;
+      if (direct) direct.destroy();
+      joinRelay(code, hello, mine, heard, hostGone);
+    };
+
+    /* Try the direct route first; many networks do not allow it. */
+    timer = setTimeout(useBackup, 9000);
+    const made = await open(undefined, mine, () => !room && useBackup());
+    if (!made) return useBackup();
     made.on('open', () => {
       if (peer !== made || hostLink) return;
-      /* The service answered; now allow time to find a route to the host's phone. */
-      clearTimeout(timer);
       note('Finding the host…');
-      timer = setTimeout(() => peer === made && !room && leave("Could not link to the host's phone. Keep the host's game open on screen, or put both phones on one Wi-Fi."), 30000);
-      hostLink = made.connect(PREFIX + code, { reliable: true, serialization: 'json' });
-      hostLink.on('open', () => hostLink && hostLink.send({ t: 'hello', name, ...look() }));
-      hostLink.on('data', (m) => {
-        if (peer !== made || !m || typeof m !== 'object') return;
-        if (m.t === 'no') return leave(String(m.why).slice(0, 80));
-        if (m.t === 'welcome') {
-          clearTimeout(timer);
-          myId = m.id;
-          room = code;
-          note('');
-          paint();
-        } else receive(m);
-      });
-      hostLink.on('close', () => peer === made && leave('The host left the room.'));
+      const direct = made.connect(PREFIX + code, { reliable: true, serialization: 'json' });
+      hostLink = direct;
+      direct.on('open', () => hostLink === direct && direct.send(hello));
+      direct.on('data', (m) => hostLink === direct && heard(m));
+      direct.on('close', () => hostLink === direct && room && hostGone());
     });
+  }
+
+  /** Knock on each message server in turn until the host answers. */
+  async function joinRelay(code, hello, mine, heard, hostGone) {
+    note('Trying the backup server…');
+    const me_ = Math.random().toString(36).slice(2, 10).padEnd(8, '0');
+    const until = performance.now() + 30000;
+    for (let turn = 0; performance.now() < until; turn++) {
+      let link = null;
+      const server = mqttClient(BROKERS[turn % BROKERS.length], {
+        topic: `${ROOT}${code}/${me_}`,
+        up: () => mine === session && !room && link.send(hello),
+        message: (text) => mine === session && link.receive(parse(text)),
+      });
+      link = wire((p) => server.publish(`${ROOT}${code}/host`, JSON.stringify({ f: me_, ...p })));
+      link.on('data', heard);
+      link.on('close', hostGone);
+      relays = [server];
+      hostLink = link;
+      await new Promise((done) => setTimeout(done, 5000));
+      if (mine !== session || room) return;
+      link.forget();
+      server.close();
+    }
+    leave("Could not reach the host. Check the code and keep the host's game open on screen.");
   }
 
   const relay = (message, except) => links.forEach((link, id) => id !== except && link.open && link.send(message));
@@ -507,7 +641,7 @@
   /* ------------------------------------------------------------- every frame */
 
   /** Where a remote rider should be now, carried forward from the last message. */
-  const ahead = (got, at, now) => got.s + got.v * Math.min(0.3, (now - at) / 1000);
+  const ahead = (got, at, now) => got.s + got.v * Math.min(0.6, (now - at) / 1000);
 
   function place(rival, dt) {
     const d = rival.s - s;
@@ -642,12 +776,12 @@
           if (r.s >= len && !race.botTimes[a]) race.botTimes[a] = (now - race.go) / 1000;
           return [r.s, r.x, r.v, r.hp, r.down, race.botTimes[a] || 0];
         });
-        if (now - race.last > RATE) {
+        if (now - race.last > (relayed() ? 100 : RATE)) {
           race.last = now;
           if (!race.sent) tell({ t: 'p', id: myId, s, x, v, down: now < race.downUntil ? 1 : 0 });
           if (hosting) relay({ t: 'ai', list: race.bots });
         }
-      } else if (hosting && race.go && now - race.last > RATE) {
+      } else if (hosting && race.go && now - race.last > (relayed() ? 100 : RATE)) {
         /* The host has finished: keep the computer riders moving for those still racing. */
         const step = Math.min(0.2, (now - race.last) / 1000);
         race.last = now;

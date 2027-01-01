@@ -15,7 +15,8 @@ textures and sounds are generated in code, and the models are our own .glb files
 - js/realism.js: sky, reflections, lighting, bloom and lens effects
 - js/fx.js: particles (sparks, debris, smoke, dust, rain)
 - js/strike.js: punch, kick and flinch animation
-- js/net.js: online races for up to four friends (needs the free PeerJS service to connect)
+- js/net.js: online races for up to four friends (direct links through the free PeerJS service, with free public MQTT servers as backup)
+- js/mqtt.js: the small client for that backup route
 - js/hazards.js: police helicopter
 - js/cinema.js: rails, lamps, signs, finish and arrest scenes
 - js/game.js: race logic and input
