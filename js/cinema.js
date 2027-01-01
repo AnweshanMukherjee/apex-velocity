@@ -161,7 +161,7 @@ ren.render = (sc, c) => {
     cam.position.x += (Math.random() - 0.5) * shakeNow;
     cam.position.y += (Math.random() - 0.5) * shakeNow;
     cam.position.z += pull;
-    cam.rotateZ(-me.rotation.z * 0.22);
+    cam.rotateZ(-me.rotation.z * 0.07);
   }
   lastSpeed = v;
   for (const rail of rails) {
