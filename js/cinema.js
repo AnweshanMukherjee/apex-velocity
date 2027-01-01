@@ -94,7 +94,7 @@ const spray = Array.from({ length: 24 }, (_, i) => {
 
 // Large on-screen word for the finish and the arrest
 const cineText = document.body.appendChild(document.createElement('div'));
-banner.id = 'moment';
+cineText.id = 'moment';
 let moment = null;
 /** Holds the race for a short scene, then carries on with the normal ending. */
 function cinematic(kind, seconds, done) {
