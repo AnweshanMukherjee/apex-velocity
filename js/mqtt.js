@@ -5,7 +5,7 @@
  */
 window.mqttClient = (url, { topic, up, message }) => {
   const encoder = new TextEncoder(), decoder = new TextDecoder();
-  let socket = null, ready = false, closed = false, beat = 0, retry = 0, buffer = new Uint8Array(0);
+  let socket = null, ready = false, closed = false, beat = 0, retry = 0, seen = 0, buffer = new Uint8Array(0);
 
   /** A length-prefixed string, as MQTT writes them. */
   const text = (value) => {
@@ -68,18 +68,39 @@ window.mqttClient = (url, { topic, up, message }) => {
     const id = 'apex' + Math.random().toString(36).slice(2, 12);
     socket.onopen = () => {
       send(0x10, [...text('MQTT'), 4, 2, 0, 60, ...text(id)]);
-      beat = setInterval(() => send(0xc0, []), 25000);
+      seen = Date.now();
+      beat = setInterval(() => {
+        /* Every ping is answered, so a long silence means the line is dead although it looks open. */
+        if (Date.now() - seen > 70000) wake();
+        else send(0xc0, []);
+      }, 25000);
     };
-    socket.onmessage = (e) => collect(new Uint8Array(e.data));
+    socket.onmessage = (e) => {
+      seen = Date.now();
+      collect(new Uint8Array(e.data));
+    };
     socket.onclose = () => {
       ready = false;
       clearInterval(beat);
       if (!closed) retry = setTimeout(connect, 1500);
     };
   }
+  /** Replace the connection at once, for example after the phone has slept or changed network. */
+  function wake() {
+    if (closed) return;
+    clearTimeout(retry);
+    clearInterval(beat);
+    ready = false;
+    if (socket) {
+      socket.onopen = socket.onmessage = socket.onclose = null;
+      socket.close();
+    }
+    connect();
+  }
   connect();
 
   return {
+    wake,
     get ready() {
       return ready;
     },

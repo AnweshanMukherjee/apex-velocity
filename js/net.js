@@ -38,6 +38,18 @@
   let players = [], links = new Map(), race = null, relays = [], session = 0, starting = false, pongs = new Map();
   const BROKERS = window.APEX_RELAY || ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
   const ROOT = 'apexvelocity1/';
+  /** Raised whenever phones must run the same version to play together. */
+  const PROTOCOL = 2;
+  /** Identifies this tab, so a phone that reconnects takes its old place instead of a second one. */
+  const DEVICE = (() => {
+    const made = Math.random().toString(36).slice(2, 10);
+    try {
+      return sessionStorage.apexDevice || (sessionStorage.apexDevice = made);
+    } catch (e) {
+      return made;
+    }
+  })();
+  let heardHost = 0, myHello = null, lastSeed = null, lock = null, hiddenAt = 0, beats = 0;
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
   const inRoom = () => !!room;
   /** True when anyone is connected through a message server rather than directly. */
@@ -132,6 +144,7 @@
 
   function leave(message = '') {
     clearTimeout(timer);
+    if (hosting) links.forEach((link) => link.open && link.send({ t: 'closed' }));
     const old = peer, wires = [hostLink, ...links.values()], servers = relays;
     session++;
     peer = hostLink = null;
@@ -144,7 +157,10 @@
     /* Say goodbye on the backup route before closing it. */
     for (const wire of wires) if (wire && wire.relayed) wire.close();
     servers.forEach((server) => server.close());
-    if (old) old.destroy();
+    if (old) setTimeout(() => old.destroy(), 400);
+    myHello = null;
+    if (lock) lock.release().catch(() => {});
+    lock = null;
     if (ownLevel !== null) {
       save.level = ownLevel;
       ownLevel = null;
@@ -213,7 +229,7 @@
   /** Looks like a direct link, but carries messages through a message server. */
   function wire(post) {
     const heard = { data: null, close: null };
-    let last = performance.now();
+    let last = performance.now(), ticked = last;
     const link = {
       open: true,
       relayed: true,
@@ -240,7 +256,14 @@
       link.forget();
       if (heard.close) heard.close();
     };
-    const beat = setInterval(() => (performance.now() - last > 25000 ? end() : post({ ping: 1 })), 2000);
+    const beat = setInterval(() => {
+      const now = performance.now();
+      /* If this page was asleep, the silence was ours: give the other side time to be heard. */
+      if (now - ticked > 6000) last = now;
+      ticked = now;
+      if (now - last > 25000) end();
+      else post({ ping: 1 });
+    }, 2000);
     return link;
   }
 
@@ -299,8 +322,8 @@
   }
 
   function listenRelay(code, mine) {
-    const guests = new Map();
     for (const url of BROKERS) {
+      const guests = new Map();
       const server = mqttClient(url, {
         topic: `${ROOT}${code}/host`,
         up: () => mine === session && ready(code),
@@ -308,6 +331,7 @@
           const packet = parse(text), from = String(packet.f);
           if (mine !== session || !/^[a-z0-9]{6,12}$/.test(from)) return;
           let link = guests.get(from);
+          if (link && !link.open) link = null;
           if (!link && packet.m && (packet.m.t === 'knock' || packet.m.t === 'hello')) {
             link = wire((p) => server.publish(`${ROOT}${code}/${from}`, JSON.stringify(p)));
             guests.set(from, link);
@@ -339,17 +363,25 @@
       /* A friend trying routes: answer so they can pick the quickest. */
       if (m.t === 'knock') return link.send({ t: 'here' });
       if (m.t === 'clocked') return pongs.set(id, performance.now() - m.n);
-      if (m.t === 'hello' && id > 0) return links.get(id) === link && (link.send({ t: 'welcome', id }), roster());
+      if (m.t === 'hello' && id > 0) return links.get(id) === link && (link.send({ t: 'welcome', id, v: PROTOCOL }), roster());
       if (m.t === 'hello' && id < 0) {
-        const why = ['count', 'ride', 'slow'].includes(state) ? 'That room is in a race. Try again when it ends.' : players.length >= MAX ? 'That room is full.' : '';
+        /* The same phone coming back takes over from its stale connection. */
+        for (const [old, stale] of links)
+          if (m.u && stale.device === m.u) {
+            links.delete(old);
+            players = players.filter((p) => p.id !== old);
+            stale.close();
+          }
+        const why = m.v !== PROTOCOL ? 'Reload the game on both phones, then try again.' : ['count', 'ride', 'slow'].includes(state) ? 'That room is in a race. Try again when it ends.' : players.length >= MAX ? 'That room is full.' : '';
         if (why) {
           link.send({ t: 'no', why });
           return setTimeout(() => link.close(), 500);
         }
         id = [1, 2, 3].find((n) => !links.has(n));
+        link.device = m.u;
         links.set(id, link);
         players.push({ id, name: clean(m.name), r: num(m.r, 0, RIDERS.length - 1) | 0, b: num(m.b, 0, BIKES.length - 1) | 0 });
-        link.send({ t: 'welcome', id });
+        link.send({ t: 'welcome', id, v: PROTOCOL });
         roster();
       } else if (id > 0 && links.get(id) === link) receive({ ...m, id });
     });
@@ -374,7 +406,7 @@
   async function join() {
     const code = $('mpcode').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (code.length !== 5) return note('Type the 5-letter room code.');
-    const name = myName(), mine = fresh(), hello = { t: 'hello', name, ...look() };
+    const name = myName(), mine = fresh(), hello = { t: 'hello', name, ...look(), v: PROTOCOL, u: DEVICE };
     const guest = Math.random().toString(36).slice(2, 10).padEnd(8, '0'), routes = [];
     let chosen = null, spare = null;
     const current = () => mine === session;
@@ -395,6 +427,7 @@
         peer = null;
         unused.destroy();
       }
+      myHello = hello;
       chosen.link.send(hello);
     };
 
@@ -411,17 +444,26 @@
         return;
       }
       if (route !== chosen) return;
+      heardHost = performance.now();
+      if (m.t === 'closed') return leave('The host left the room.');
       if (m.t === 'no') return leave(String(m.why).slice(0, 80));
       if (m.t === 'welcome') {
+        if (m.v !== PROTOCOL) return leave('Reload the game on both phones, then try again.');
+        myId = m.id;
         if (room) return;
         clearTimeout(timer);
-        myId = m.id;
         room = code;
         note('');
         paint();
       } else receive(m);
     };
-    const hostGone = (route) => current() && route === chosen && room && leave('The host left the room.');
+    /* A connection that drops without a goodbye is joined again. */
+    const hostGone = (route) => {
+      if (!current() || route !== chosen || !room) return;
+      if (state !== 'menu') return leave('The connection to the host was lost.');
+      $('mpcode').value = code;
+      join();
+    };
 
     note('Joining…');
     for (const url of BROKERS) {
@@ -471,9 +513,30 @@
   $('mpleave').onclick = () => leave();
   $('mptest').onclick = report;
   /* A phone drops the service while the host is in another app sharing the code: sign in again. */
+  function resume() {
+    if (peer && !peer.destroyed && peer.disconnected) peer.reconnect();
+    relays.forEach((server) => server.wake());
+  }
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && peer && !peer.destroyed && peer.disconnected) peer.reconnect();
+    if (document.hidden) hiddenAt = Date.now();
+    else if (Date.now() - hiddenAt > 8000) resume();
+    else if (peer && !peer.destroyed && peer.disconnected) peer.reconnect();
   });
+  addEventListener('online', resume);
+  addEventListener('pageshow', (e) => e.persisted && resume());
+
+  /** Stop the screen sleeping while in a room, where the browser allows it. */
+  function keepAwake() {
+    if (lock || document.hidden || !navigator.wakeLock) return;
+    lock = { release: () => Promise.resolve() };
+    navigator.wakeLock.request('screen').then(
+      (held) => {
+        lock = held;
+        held.addEventListener('release', () => lock === held && (lock = null));
+      },
+      () => {},
+    );
+  }
   $('mpback').onclick = () => show('home');
   $('mpsetup').onclick = () => show('race');
   /* A link that opens the game with the code already filled in. */
@@ -525,6 +588,7 @@
     const settings = { mode, field, level: save.level || 'pro', city, km: raceKm, time: night ? 'night' : sky, weather: fogOn ? 'fog' : rain ? 'rain' : 'dry' };
     const message = { t: 'start', settings, players, seed: (Math.random() * 1e9) | 0 };
     links.forEach((link, id) => link.send({ ...message, wait: longest - oneWay(id) }));
+    setTimeout(() => mine === session && links.forEach((link, id) => link.send({ ...message, wait: Math.max(0, longest - oneWay(id) - 250) })), 250);
     setTimeout(() => mine === session && begin(message), longest);
   }
 
@@ -638,11 +702,14 @@
 
   function receive(m) {
     if (m.t === 'room' && !hosting && Array.isArray(m.players)) {
+      if (myHello && !m.players.some((p) => p.id === myId)) tell(myHello);
       players = m.players.slice(0, MAX).map((p) => ({ ...p, name: clean(p.name) }));
       return paint();
     }
     if (m.t === 'clock' && !hosting) return tell({ t: 'clocked', n: m.n });
     if (m.t === 'start' && !hosting) {
+      if (m.seed === lastSeed) return;
+      lastSeed = m.seed;
       players = m.players;
       const mine = session;
       return setTimeout(() => mine === session && begin(m), num(m.wait, 0, 600));
@@ -850,7 +917,14 @@
 
   /* Runs whatever the screen is showing, and repeats, so a lost message cannot freeze the table. */
   setInterval(() => {
-    if (!race || !inRoom()) return;
+    if (!inRoom()) return;
+    keepAwake();
+    if (state === 'menu') {
+      /* The host repeats who is here; a friend who hears nothing asks to be let in again. */
+      if (hosting && ++beats % 4 === 0) relay({ t: 'room', players });
+      if (!hosting && myHello && performance.now() - heardHost > 7000) tell(myHello);
+    }
+    if (!race) return;
     if (hosting && race.go) closeBots();
     if (race.sent) award();
     if (hosting && race.go) relay({ t: 'board', k: race.key, times: [...race.times], bots: race.botTimes });
