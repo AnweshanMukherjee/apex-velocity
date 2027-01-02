@@ -45,7 +45,8 @@ function finish() {
     // Set ok to game mode equals 'chrono' or pos is at most 3
     ok = mode == 'chrono' || pos <= 3,
     // Set win to !ok ? 0 : game mode equals 'chrono' ? 500 : [1200, 900, 700][pos - 1]
-    win = !ok ? 0 : mode == 'chrono' ? 500 : [1200, 900, 700][pos - 1];
+    // In a room race the shared results table awards the points (net.js)
+    win = !ok || window.apexRoomRace ? 0 : mode == 'chrono' ? 500 : [1200, 900, 700][pos - 1];
   // Increase saved progress.cash by win
   save.cash += win;
   // End the race

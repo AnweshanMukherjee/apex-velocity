@@ -28,16 +28,17 @@
       <p>Room code</p><p class="code" id="mpshow"></p>
       <ol id="mplist"></ol>
       <p id="mpwait"></p>
-      <div class="row"><button id="mpsetup">Choose race</button><button id="mpcopy">Copy code</button><button id="mpleave">Leave room</button></div>
+      <div class="row"><button id="mpsetup">Choose race</button><button id="mpcopy">Invite friends</button><button id="mpleave">Leave room</button></div>
     </div>
     <p id="mpmsg"></p>
     <div class="row"><button id="mpback">Home</button></div>
   </div>`);
 
   let peer = null, hostLink = null, hosting = false, myId = 0, room = '', ownLevel = null, timer = 0;
-  let players = [], links = new Map(), race = null, relays = [], session = 0;
+  let players = [], links = new Map(), race = null, relays = [], session = 0, starting = false, pongs = new Map();
   const BROKERS = window.APEX_RELAY || ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
   const ROOT = 'apexvelocity1/';
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
   const inRoom = () => !!room;
   /** True when anyone is connected through a message server rather than directly. */
   const relayed = () => (hosting ? [...links.values()].some((l) => l.relayed) : !!(hostLink && hostLink.relayed));
@@ -307,7 +308,7 @@
           const packet = parse(text), from = String(packet.f);
           if (mine !== session || !/^[a-z0-9]{6,12}$/.test(from)) return;
           let link = guests.get(from);
-          if (!link && packet.m && packet.m.t === 'hello') {
+          if (!link && packet.m && (packet.m.t === 'knock' || packet.m.t === 'hello')) {
             link = wire((p) => server.publish(`${ROOT}${code}/${from}`, JSON.stringify(p)));
             guests.set(from, link);
             admit(link);
@@ -335,6 +336,10 @@
     let id = -1;
     link.on('data', (m) => {
       if (!m || typeof m !== 'object') return;
+      /* A friend trying routes: answer so they can pick the quickest. */
+      if (m.t === 'knock') return link.send({ t: 'here' });
+      if (m.t === 'clocked') return pongs.set(id, performance.now() - m.n);
+      if (m.t === 'hello' && id > 0) return links.get(id) === link && (link.send({ t: 'welcome', id }), roster());
       if (m.t === 'hello' && id < 0) {
         const why = ['count', 'ride', 'slow'].includes(state) ? 'That room is in a race. Try again when it ends.' : players.length >= MAX ? 'That room is full.' : '';
         if (why) {
@@ -365,17 +370,50 @@
     paint();
   }
 
+  /** Try every route at once and use whichever reaches the host first. */
   async function join() {
     const code = $('mpcode').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (code.length !== 5) return note('Type the 5-letter room code.');
     const name = myName(), mine = fresh(), hello = { t: 'hello', name, ...look() };
-    let backup = false;
+    const guest = Math.random().toString(36).slice(2, 10).padEnd(8, '0'), routes = [];
+    let chosen = null, spare = null;
+    const current = () => mine === session;
 
-    /* Whatever the host says, over either route. */
-    const heard = (m) => {
-      if (mine !== session || !m || typeof m !== 'object') return;
+    /* Settle on one route and drop the rest. */
+    const choose = (route) => {
+      if (chosen || !current()) return;
+      chosen = route;
+      hostLink = route.link;
+      relays = route.server ? [route.server] : [];
+      for (const other of routes) {
+        if (other === route || !other.server) continue;
+        other.link.close();
+        other.server.close();
+      }
+      if (route.server && peer) {
+        const unused = peer;
+        peer = null;
+        unused.destroy();
+      }
+      chosen.link.send(hello);
+    };
+
+    /* Whatever arrives on a route. A direct link is preferred, so wait a moment for it. */
+    const heard = (route, m) => {
+      if (!current() || !m || typeof m !== 'object') return;
+      if (m.t === 'here') {
+        if (chosen) return;
+        if (!route.server) return choose(route);
+        if (!spare) {
+          spare = route;
+          setTimeout(() => choose(spare), 1000);
+        }
+        return;
+      }
+      if (route !== chosen) return;
       if (m.t === 'no') return leave(String(m.why).slice(0, 80));
-      if (m.t === 'welcome' && !room) {
+      if (m.t === 'welcome') {
+        if (room) return;
         clearTimeout(timer);
         myId = m.id;
         room = code;
@@ -383,55 +421,40 @@
         paint();
       } else receive(m);
     };
-    const hostGone = () => mine === session && leave('The host left the room.');
-    const useBackup = () => {
-      if (backup || room || mine !== session) return;
-      backup = true;
-      clearTimeout(timer);
-      const direct = peer;
-      peer = hostLink = null;
-      if (direct) direct.destroy();
-      joinRelay(code, hello, mine, heard, hostGone);
-    };
+    const hostGone = (route) => current() && route === chosen && room && leave('The host left the room.');
 
-    /* Try the direct route first; many networks do not allow it. */
-    timer = setTimeout(useBackup, 9000);
-    const made = await open(undefined, mine, () => !room && useBackup());
-    if (!made) return useBackup();
-    made.on('open', () => {
-      if (peer !== made || hostLink) return;
-      note('Finding the host…');
-      const direct = made.connect(PREFIX + code, { reliable: true, serialization: 'json' });
-      hostLink = direct;
-      direct.on('open', () => hostLink === direct && direct.send(hello));
-      direct.on('data', (m) => hostLink === direct && heard(m));
-      direct.on('close', () => hostLink === direct && room && hostGone());
-    });
-  }
-
-  /** Knock on each message server in turn until the host answers. */
-  async function joinRelay(code, hello, mine, heard, hostGone) {
-    note('Trying the backup server…');
-    const me_ = Math.random().toString(36).slice(2, 10).padEnd(8, '0');
-    const until = performance.now() + 30000;
-    for (let turn = 0; performance.now() < until; turn++) {
-      let link = null;
-      const server = mqttClient(BROKERS[turn % BROKERS.length], {
-        topic: `${ROOT}${code}/${me_}`,
-        up: () => mine === session && !room && link.send(hello),
-        message: (text) => mine === session && link.receive(parse(text)),
+    note('Joining…');
+    for (const url of BROKERS) {
+      const route = {};
+      route.server = mqttClient(url, {
+        topic: `${ROOT}${code}/${guest}`,
+        up: () => current() && !room && route.link.send(chosen === route ? hello : { t: 'knock' }),
+        message: (text) => current() && route.link.receive(parse(text)),
       });
-      link = wire((p) => server.publish(`${ROOT}${code}/host`, JSON.stringify({ f: me_, ...p })));
-      link.on('data', heard);
-      link.on('close', hostGone);
-      relays = [server];
-      hostLink = link;
-      await new Promise((done) => setTimeout(done, 5000));
-      if (mine !== session || room) return;
-      link.forget();
-      server.close();
+      route.link = wire((p) => route.server.publish(`${ROOT}${code}/host`, JSON.stringify({ f: guest, ...p })));
+      route.link.on('data', (m) => heard(route, m));
+      route.link.on('close', () => hostGone(route));
+      routes.push(route);
+      relays.push(route.server);
     }
-    leave("Could not reach the host. Check the code and keep the host's game open on screen.");
+
+    /* Repeat until answered: the host may still be signing in. */
+    const again = setInterval(() => {
+      if (!current() || room) return clearInterval(again);
+      if (chosen) chosen.link.send(hello);
+      else routes.forEach((r) => r.link.send({ t: 'knock' }));
+    }, 1200);
+    timer = setTimeout(() => current() && !room && leave("Could not reach the host. Check the code and keep the host's game open on screen."), 20000);
+
+    const made = await open(undefined, mine, () => {});
+    if (!made) return;
+    made.on('open', () => {
+      if (peer !== made || chosen) return;
+      const conn = made.connect(PREFIX + code, { reliable: true, serialization: 'json' }), route = { link: conn };
+      conn.on('open', () => current() && conn.send({ t: 'knock' }));
+      conn.on('data', (m) => heard(route, m));
+      conn.on('close', () => hostGone(route));
+    });
   }
 
   const relay = (message, except) => links.forEach((link, id) => id !== except && link.open && link.send(message));
@@ -439,6 +462,7 @@
   const tell = (message) => (hosting ? relay(message) : hostLink && hostLink.open && hostLink.send(message));
 
   $('mpbtn').onclick = () => {
+    library().catch(() => {});
     show('mp');
     paint();
   };
@@ -452,9 +476,23 @@
   });
   $('mpback').onclick = () => show('home');
   $('mpsetup').onclick = () => show('race');
+  /* A link that opens the game with the code already filled in. */
   $('mpcopy').onclick = () => {
-    if (navigator.clipboard) navigator.clipboard.writeText(room).then(() => note('Code copied.'), () => note('Code: ' + room));
+    const url = location.origin + location.pathname + '?room=' + room, text = `Race me on Apex Velocity! Room code ${room}`;
+    if (navigator.share) navigator.share({ text, url }).catch(() => {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(text + ' ' + url).then(() => note('Invite link copied.'), () => note('Code: ' + room));
+    else note('Code: ' + room);
   };
+  let invite = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+  if (invite.length === 5) {
+    const opening = setInterval(() => {
+      if (document.getElementById('start') || $('home').hidden) return;
+      clearInterval(opening);
+      $('mpcode').value = invite;
+      $('mpbtn').click();
+      note($('mpname').value ? 'Tap Join to race.' : 'Enter your name, then tap Join.');
+    }, 300);
+  }
 
   /* ------------------------------------------------------- starting a race */
 
@@ -468,15 +506,26 @@
     paint();
   };
 
-  function startAll() {
+  async function startAll() {
+    if (starting) return;
     if (players.length < 2) {
       show('mp');
       return note('Wait for at least one friend to join.');
     }
+    starting = true;
+    /* Time a round trip to each friend, then delay the nearer ones so all countdowns agree. */
+    const sent = performance.now(), mine = session;
+    pongs = new Map();
+    relay({ t: 'clock', n: sent });
+    while (pongs.size < links.size && performance.now() - sent < 900) await wait(40);
+    starting = false;
+    if (mine !== session) return;
+    const oneWay = (id) => Math.min(450, (pongs.get(id) ?? 300) / 2);
+    const longest = Math.max(0, ...[...links.keys()].map(oneWay));
     const settings = { mode, field, level: save.level || 'pro', city, km: raceKm, time: night ? 'night' : sky, weather: fogOn ? 'fog' : rain ? 'rain' : 'dry' };
     const message = { t: 'start', settings, players, seed: (Math.random() * 1e9) | 0 };
-    relay(message);
-    begin(message);
+    links.forEach((link, id) => link.send({ ...message, wait: longest - oneWay(id) }));
+    setTimeout(() => mine === session && begin(message), longest);
   }
 
   /** Repeatable random numbers, so every phone builds the same road. */
@@ -549,7 +598,7 @@
       scene.add(model);
       scene.remove(rival.m);
       const at = GRID[list.findIndex((q) => q.id === p.id)] || 0;
-      race.others.set(p.id, { slot, original: rival.m, got: { s: 0, x: at, v: 0, down: 0 }, s: 0, x: at, at: performance.now(), hp: 3, left: false });
+      race.others.set(p.id, { slot, original: rival.m, got: { s: 0, x: at, v: 0, down: 0, c: 0 }, s: 0, x: at, at: performance.now(), hp: 3, left: false });
       rival.m = model;
       Object.assign(rival, { s: 0, x: at, v: 0, hp: 3, down: 0 });
     });
@@ -559,11 +608,14 @@
       Object.assign(rivals[i], { s: 8 + a * 4, x: a % 2 ? 3 : -3, lane: a % 2 ? 3 : -3 });
     }
     resetObstacles();
+    window.apexRoomRace = true;
     race.track = layTrack(seed);
+    Object.assign(race, { key: seed, count: riders(), mode });
   }
 
   /** Give the borrowed rider slots back to the computer. */
   function endRace() {
+    window.apexRoomRace = false;
     if (!race) return;
     for (const o of race.others.values()) {
       const rival = rivals[o.slot];
@@ -577,7 +629,9 @@
 
   function drop(id) {
     const o = race && race.others.get(id);
-    if (o) o.left = true;
+    if (!o) return;
+    o.left = true;
+    if (hosting && !race.times.has(id)) race.times.set(id, null);
   }
 
   /* ------------------------------------------------------------- messages */
@@ -587,22 +641,24 @@
       players = m.players.slice(0, MAX).map((p) => ({ ...p, name: clean(p.name) }));
       return paint();
     }
+    if (m.t === 'clock' && !hosting) return tell({ t: 'clocked', n: m.n });
     if (m.t === 'start' && !hosting) {
       players = m.players;
-      return begin(m);
+      const mine = session;
+      return setTimeout(() => mine === session && begin(m), num(m.wait, 0, 600));
     }
     if (m.t === 'gone') return drop(m.id);
     if (!race) return;
     if (m.t === 'p') {
       const o = race.others.get(m.id);
       if (!o) return;
-      o.got = { s: num(m.s, -20, 20000), x: num(m.x, -10, 10), v: num(m.v, 0, 120), down: num(m.down, 0, 1) };
+      o.got = { s: num(m.s, -20, 20000), x: num(m.x, -10, 10), v: num(m.v, 0, 120), down: num(m.down, 0, 1), c: num(m.c, 0, 5000) };
       o.at = performance.now();
       if (hosting) relay(m, m.id);
     } else if (m.t === 'ai' && !hosting && Array.isArray(m.list)) {
       race.ai = m.list;
       race.aiAt = performance.now();
-      m.list.forEach((r, a) => r[5] && (race.botTimes[a] = Number(r[5])));
+      race.aiClock = num(m.c, 0, 5000);
     } else if (m.t === 'move') {
       const o = race.others.get(m.id);
       if (o) act(rivals[o.slot].m, m.kind === 'kick' ? 'kick' : 'punch', m.k < 0 ? -1 : 1);
@@ -620,9 +676,15 @@
       rival.x = Math.max(-10, Math.min(10, rival.x + num(m.push, -2, 2)));
       flinch(rival.m, Math.sign(m.push) || 1);
       if (rival.hp <= 0) rival.down = 4;
-    } else if (m.t === 'done') {
+    } else if (m.t === 'done' && hosting && m.k === race.key) {
       race.times.set(m.id, Number.isFinite(m.time) ? m.time : null);
-      if (hosting) relay(m, m.id);
+    } else if (m.t === 'board' && !hosting && m.k === race.key && Array.isArray(m.times)) {
+      /* The host's table is the one everyone shows. */
+      for (const [id, t] of m.times) {
+        if (id === myId) race.acked = true;
+        race.times.set(id, Number.isFinite(t) ? t : null);
+      }
+      if (Array.isArray(m.bots)) race.botTimes = m.bots.map((t) => (Number.isFinite(t) && t > 0 ? t : 0));
     }
   }
 
@@ -641,7 +703,9 @@
   /* ------------------------------------------------------------- every frame */
 
   /** Where a remote rider should be now, carried forward from the last message. */
-  const ahead = (got, at, now) => got.s + got.v * Math.min(0.6, (now - at) / 1000);
+  const raceClock = (now) => (race.go ? (now - race.go) / 1000 : 0);
+  /* Both phones started their clocks together, so the message's age includes the network delay. */
+  const ahead = (got, now) => got.s + got.v * Math.max(0, Math.min(0.8, raceClock(now) - got.c));
 
   function place(rival, dt) {
     const d = rival.s - s;
@@ -670,7 +734,7 @@
       } else if (o.left) {
         rival.s = -1e9;
       } else {
-        const want = ahead(o.got, o.at, now);
+        const want = ahead(o.got, now);
         o.s = Math.abs(want - o.s) > 12 ? want : o.s + o.got.v * dt + (want - o.s - o.got.v * dt) * ease;
         o.x += (o.got.x - o.x) * ease;
         rival.s = o.s;
@@ -696,7 +760,8 @@
         rival.hold = now + 350;
       }
       const [at, side, speed, health, down] = data.map(Number);
-      const want = ahead({ s: at, v: speed }, race.aiAt, now);
+      if (race.botTimes[a]) rival.ft = race.botTimes[a];
+      const want = ahead({ s: at, v: speed, c: race.aiClock }, now);
       const soft = 1 - Math.exp(-dt * 10), last = race.smooth[a] || (race.smooth[a] = { s: want, x: side });
       last.s = Math.abs(want - last.s) > 12 ? want : last.s + speed * dt + (want - last.s - speed * dt) * soft;
       last.x += (side - last.x) * soft;
@@ -741,15 +806,57 @@
     }
   }
 
-  function scoreboard() {
-    const rows = [...race.names].map(([id, name]) => ({ id, name, t: id === myId ? race.mine : race.times.get(id), left: id !== myId && race.others.get(id)?.left }));
-    if (mode === 'podium') for (let a = 0; a < riders() - race.others.size; a++) rows.push({ id: -1 - a, name: 'Rival ' + (a + 1), t: race.botTimes[a] });
-    const order = (r) => (Number.isFinite(r.t) ? r.t : 1e9);
-    rows.sort((a, b) => order(a) - order(b));
-    const table = '<tr><th>Rank</th><th>Rider</th><th>Time</th></tr>' + rows.map((r, i) =>
-      `<tr class="${r.id === myId ? 'me' : ''}"><td>${Number.isFinite(r.t) ? i + 1 : '-'}</td><td>${r.name}</td><td>${Number.isFinite(r.t) ? finishTime(r.t) : r.t === null || r.left ? 'DNF' : 'riding…'}</td></tr>`).join('');
-    if (table !== race.table) $('tb').innerHTML = race.table = table;
+  const ordinal = (n) => n + (['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th');
+
+  /** Everyone's rows: finishers by time, then those still riding, then those who stopped. */
+  function standings() {
+    const rows = [...race.names].map(([id, name]) => ({ id, name, t: race.times.get(id) }));
+    const own = rows.find((r) => r.id === myId);
+    if (own && own.t === undefined && race.sent) own.t = race.mine;
+    for (let a = 0; a < race.count - race.others.size; a++) rows.push({ id: -1 - a, name: 'Rival ' + (a + 1), t: race.botTimes[a] || undefined });
+    const order = (r) => (Number.isFinite(r.t) ? r.t : r.t === undefined ? 1e8 : 1e9);
+    return rows.sort((a, b) => order(a) - order(b) || a.id - b.id);
   }
+
+  function scoreboard() {
+    const rows = standings(), riding = rows.filter((r) => r.t === undefined).length;
+    const table = '<tr><th>Rank</th><th>Rider</th><th>Time</th></tr>' + rows.map((r, i) =>
+      `<tr class="${r.id === myId ? 'me' : ''}"><td>${Number.isFinite(r.t) ? i + 1 : '-'}</td><td>${r.name}</td><td>${Number.isFinite(r.t) ? finishTime(r.t) : r.t === null ? 'DNF' : 'riding…'}</td></tr>`).join('');
+    $('tb').innerHTML = table;
+    $('rt').textContent = riding ? 'Live results' : 'Final results';
+    if (!Number.isFinite(race.mine)) return;
+    const pos = rows.findIndex((r) => r.id === myId) + 1;
+    const text = `You finished ${ordinal(pos)} of ${rows.length} in ${finishTime(race.mine)}.` + (race.win === undefined ? '' : ` +${race.win} points.`) + (riding ? ` Waiting for ${riding} more…` : '');
+    if ($('rm').textContent !== text) $('rm').textContent = $('msg').textContent = text;
+  }
+
+  /** Points follow the shared table, not what this phone saw as it crossed the line. */
+  function award() {
+    if (race.win !== undefined || !Number.isFinite(race.mine) || performance.now() - race.sentAt < 2500) return;
+    const pos = standings().findIndex((r) => r.id === myId) + 1;
+    race.win = race.mode === 'chrono' ? 500 : [1200, 900, 700][pos - 1] || 0;
+    save.cash += race.win;
+    keep();
+    $('pts').textContent = 'Points ' + save.cash;
+  }
+
+  /** Once every player is done, time the computer riders still on the road so the table can close. */
+  function closeBots() {
+    if ([...race.names.keys()].some((id) => !race.times.has(id))) return;
+    race.bots.forEach((bot, a) => {
+      if (!race.botTimes[a]) race.botTimes[a] = raceClock(performance.now()) + Math.max(0, len - bot[0]) / Math.max(bot[2], bot[5] || 0, 20);
+    });
+  }
+
+  /* Runs whatever the screen is showing, and repeats, so a lost message cannot freeze the table. */
+  setInterval(() => {
+    if (!race || !inRoom()) return;
+    if (hosting && race.go) closeBots();
+    if (race.sent) award();
+    if (hosting && race.go) relay({ t: 'board', k: race.key, times: [...race.times], bots: race.botTimes });
+    else if (!hosting && race.sent && !race.acked) tell({ t: 'done', id: myId, k: race.key, time: race.mine });
+    if (race.sent && !$('result').hidden) scoreboard();
+  }, 500);
 
   let before = performance.now();
   const draw = ren.render.bind(ren);
@@ -774,33 +881,39 @@
         /* The host keeps its own copy of the computer riders, which survives leaving the race screen. */
         if (hosting) race.bots = rivals.slice(race.others.size, riders()).map((r, a) => {
           if (r.s >= len && !race.botTimes[a]) race.botTimes[a] = (now - race.go) / 1000;
-          return [r.s, r.x, r.v, r.hp, r.down, race.botTimes[a] || 0];
+          return [r.s, r.x, r.v, r.hp, r.down, Math.max(r.v, r.top * 0.85)];
         });
         if (now - race.last > (relayed() ? 100 : RATE)) {
           race.last = now;
-          if (!race.sent) tell({ t: 'p', id: myId, s, x, v, down: now < race.downUntil ? 1 : 0 });
-          if (hosting) relay({ t: 'ai', list: race.bots });
+          if (!race.sent) tell({ t: 'p', id: myId, s, x, v, c: raceClock(now), down: now < race.downUntil ? 1 : 0 });
+          if (hosting) relay({ t: 'ai', c: raceClock(now), list: race.bots });
         }
       } else if (hosting && race.go && now - race.last > (relayed() ? 100 : RATE)) {
         /* The host has finished: keep the computer riders moving for those still racing. */
-        const step = Math.min(0.2, (now - race.last) / 1000);
+        const step = Math.min(0.5, (now - race.last) / 1000);
         race.last = now;
         race.bots.forEach((bot, a) => {
+          bot[2] = Math.max(bot[2], bot[5] || 0);
           bot[0] += bot[2] * step;
           bot[4] = 0;
-          if (bot[0] >= len && !race.botTimes[a]) race.botTimes[a] = bot[5] = (now - race.go) / 1000;
+          if (bot[0] >= len && !race.botTimes[a]) race.botTimes[a] = raceClock(now);
         });
-        relay({ t: 'ai', list: race.bots });
+        relay({ t: 'ai', c: raceClock(now), list: race.bots });
       }
       /* Report my finish, or that I dropped out. */
       const finished = s >= len && (state === 'slow' || state === 'ride' || state === 'menu');
       if (!race.sent && (finished || (state === 'menu' && race.go) || (state === 'menu' && now - race.born > 500))) {
         race.sent = true;
-        race.mine = finished ? limit - time : null;
-        tell({ t: 'done', id: myId, time: race.mine });
+        race.go = race.go || now;
+        /* Real seconds since GO, so a slow phone's game clock cannot change the order. */
+        race.mine = finished ? Math.round(raceClock(now) * 100) / 100 : null;
+        race.sentAt = now;
+        race.cash = save.cash;
+        if (hosting) race.times.set(myId, race.mine);
+        else tell({ t: 'done', id: myId, k: race.key, time: race.mine });
+        if (!$('result').hidden) scoreboard();
       }
       race.born = race.born || now;
-      if (race.sent && state === 'menu' && !$('result').hidden) scoreboard();
     }
     /* Tell friends when I throw a punch or kick, so they see it. */
     const threw = race && state === 'ride' && swing > race.lastSwing + 0.05 ? (leg.visible ? 'kick' : 'punch') : null;

@@ -18,6 +18,8 @@ textures and sounds are generated in code, and the models are our own .glb files
 - js/net.js: online races for up to four friends (direct links through the free PeerJS service, with free public MQTT servers as backup)
 - js/mqtt.js: the small client for that backup route
 - js/hazards.js: police helicopter
+- js/people.js: lifelike riders, police, presenter and crowd
+- js/scenes.js: podium, arrest and time-up story scenes
 - js/cinema.js: rails, lamps, signs, finish and arrest scenes
 - js/game.js: race logic and input
 - js/dashboard.js, js/hud.js, css/hud.css: dashboard

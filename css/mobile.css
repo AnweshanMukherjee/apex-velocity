@@ -46,8 +46,13 @@ html, body { overflow: hidden; overscroll-behavior: none; }
 .meter b { display: block; height: 100%; background: #ff1e3c; }
 .meter em { font-style: normal; }
 /* How to Play and About tables */
-#menu.reading { overflow: auto; touch-action: pan-y; justify-content: flex-start; }
-.reading #help, .reading #about { max-width: min(760px, 96vw); touch-action: pan-y; }
+/* Title on top and Home at the bottom stay put; only the sheet between them scrolls */
+#menu.reading { overflow: hidden; flex-direction: column; justify-content: flex-start; }
+#menu.reading > h1 { flex: none; margin: calc(6px + env(safe-area-inset-top, 0px)) 0 4px; }
+#menu.reading > #pts, #menu.reading > .tag { display: none; }
+#menu.reading #help:not([hidden]), #menu.reading #about:not([hidden]) { display: flex; flex: 1 1 0; min-height: 0; flex-direction: column; flex-wrap: nowrap; align-items: center; width: min(760px, 96vw); max-width: none; margin: 0; }
+.reading .sheet { flex: 1 1 0; min-height: 0; width: 100%; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+#menu.reading .home { flex: none; margin: 6px 0 calc(6px + env(safe-area-inset-bottom, 0px)); }
 #help table, #about table { width: 100%; border-collapse: collapse; font-size: 14px; }
 #help td, #help th, #about td, #about th { border: 1px solid #ffffff2a; padding: 4px 8px; text-align: left; }
 #help th { color: #ff1e3c; }
@@ -88,3 +93,9 @@ html, body { overflow: hidden; overscroll-behavior: none; }
 #moment.busted { color: #ff3b3b; text-shadow: 4px 4px 0 #10204a; }
 /* Podium shows beside the results */
 .side #result { width: 44%; padding-left: 2vw; }
+/* Story scenes after a race */
+#scene { position: fixed; inset: 0; z-index: 40; cursor: pointer; }
+#scene[hidden] { display: none; }
+#scene b { position: absolute; left: calc(18px + env(safe-area-inset-left, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); font: 900 italic clamp(26px, 6vw, 60px) Orbitron, system-ui, sans-serif; color: #fff; text-shadow: 3px 3px 0 #c8102e; letter-spacing: 0.04em; }
+#scene.busted b { text-shadow: 3px 3px 0 #14244a; }
+#scene button { position: absolute; right: calc(14px + env(safe-area-inset-right, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); margin: 0; padding: 8px 16px; font-size: 13px; background: #000a; border: 1px solid #fff6; color: #fff; border-radius: 8px; clip-path: none; transform: none; }
